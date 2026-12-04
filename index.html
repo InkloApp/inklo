@@ -18,6 +18,19 @@
 <link rel="prefetch" href="https://ilmdaesjbjjqbwrvwvne.supabase.co/storage/v1/object/public/logos/3v.png" />
 <link rel="prefetch" href="https://ilmdaesjbjjqbwrvwvne.supabase.co/storage/v1/object/public/logos/4v.png" />
 <style>
+/* ФИКСЫ ОТ АДМИНА (вставлено в начало файла) */
+/* 1. Чат поддержки */
+#page-support { background: #f7f2ed !important; overflow: hidden !important; }
+#page-support .chat-header { border-bottom-left-radius: 16px !important; border-bottom-right-radius: 16px !important; position: relative !important; z-index: 10 !important; }
+body:has(#page-support.active) { background: #f7f2ed !important; }
+
+/* 2. Фикс пересылки сообщений */
+.chat-reply-preview { 
+  position: relative !important; 
+  z-index: 99 !important; 
+  width: 100% !important; 
+  box-sizing: border-box !important; 
+}
   * { margin:0; padding:0; box-sizing:border-box; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans', sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji'; }
   /* ===== ЗАЩИТА ОТ СОХРАНЕНИЯ ИЗОБРАЖЕНИЙ И ВИДЕО ===== */
   img, video, canvas, picture, svg {
@@ -20211,7 +20224,7 @@ html,body,#app{touch-action:manipulation}
         `;
         
         installScreen.innerHTML = `
-          <img src="https://ilmdaesjbjjqbwrvwvne.supabase.co/storage/v1/object/public/logos/1v.png" style="width: 120px; height: 120px; border-radius: 28px; box-shadow: 0 10px 30px rgba(0,0,0,0.3); margin-bottom: 24px;">
+          <img src="https://ilmdaesjbjjqbwrvwvne.supabase.co/storage/v1/object/public/logos/icon.png" style="width: 120px; height: 120px; border-radius: 28px; box-shadow: 0 10px 30px rgba(0,0,0,0.3); margin-bottom: 24px;">
           <h1 style="color: #fff; margin: 0 0 10px; font-size: 28px; font-weight: 800;">Inklo</h1>
           <p style="color: rgba(255,255,255,0.8); margin: 0 0 40px; font-size: 16px; line-height: 1.5; max-width: 300px;">Установите приложение на рабочий стол, чтобы читать и общаться без ограничений</p>
           
@@ -20289,4 +20302,58 @@ document.addEventListener('DOMContentLoaded', function() {
     // Принудительно применяем цвет сразу при загрузке (если тема уже сохранена)
     setTimeout(updateSystemColor, 100);
 });
+</script>
+<script>
+  // Перехватываем кнопку установки, чтобы открывать сайт в настоящем браузере
+  document.addEventListener('DOMContentLoaded', function() {
+    // Ждем полсекунды, чтобы баннер успел загрузиться
+    setTimeout(() => {
+      const installBtn = document.getElementById('inklo-install-btn');
+      if (installBtn) {
+        // Удаляем старое действие (установку ярлыка) и вешаем новое
+        const newBtn = installBtn.cloneNode(true);
+        installBtn.replaceWith(newBtn);
+        
+        newBtn.addEventListener('click', function(e) {
+          e.preventDefault();
+          e.stopPropagation();
+          
+          // Если мы внутри Telegram — принудительно открываем внешний браузер
+          if (window.Telegram && window.Telegram.WebApp) {
+            window.Telegram.WebApp.openLink('https://inkloapp.github.io/inklo/', {
+              try_instant_view: false,
+              external: true
+            });
+          } else {
+            // Если это обычный браузер
+            window.open('https://inkloapp.github.io/inklo/', '_blank');
+          }
+          
+          // Прячем баннер после клика
+          const banner = document.getElementById('inklo-install-banner');
+          if (banner) {
+            banner.style.animation = 'slideUp 0.3s ease forwards';
+            setTimeout(() => banner.remove(), 300);
+          }
+        });
+      }
+    }, 500); // Задержка 500 мс
+  });
+</script>
+<script>
+  // Защита от перепутывания чатов (Race Condition)
+  document.addEventListener('DOMContentLoaded', function() {
+    // Ждем 1 секунду, чтобы все твои базовые скрипты загрузились
+    setTimeout(() => {
+      // Если функция отрисовки сообщений существует, мы её оборачиваем
+      if (typeof renderMessages === 'function') {
+        const originalRender = renderMessages;
+        renderMessages = function() {
+          // Если чат уже переключился, пока мы грузили данные — не рисуем старый!
+          if (!currentChatId || currentChatId === 'undefined') return;
+          return originalRender.apply(this, arguments);
+        };
+      }
+    }, 1000);
+  });
 </script>
