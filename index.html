@@ -15499,20 +15499,27 @@ console.log('Inklo patch v36 — applied ✓');
       el.setAttribute('aria-live', 'polite');
       el.style.cssText = [
         'display:none',
+        'position:absolute',
+        'left:10px',
+        'right:10px',
+        'bottom:calc(10px + env(safe-area-inset-bottom,0px))',
+        'z-index:47',
         'box-sizing:border-box',
-        'width:100%',
+        'width:auto',
         'min-height:58px',
-        'flex-shrink:0',
         'align-items:center',
         'justify-content:center',
+        'flex-wrap:wrap',
         'gap:10px',
         'padding:12px 16px',
         'margin:0',
-        'border-top:1px solid var(--border-color,#eee5dc)',
+        'border:1px solid var(--border-color,#eee5dc)',
+        'border-radius:22px',
         'background:var(--card-bg,#f7f2ed)',
         'color:var(--text-color,#5C4033)',
         'font-size:14px',
-        'text-align:center'
+        'text-align:center',
+        'box-shadow:0 8px 26px rgba(60,40,25,.16)'
       ].join(';');
     }
 
@@ -15524,8 +15531,10 @@ console.log('Inklo patch v36 — applied ✓');
   }
 
   function showComposer() {
+    const page = document.getElementById('page-chat');
     const inputWrap = document.querySelector('#page-chat .chat-input-wrap');
     const stateEl = ensureBlockStateElement();
+    if (page) page.classList.remove('inklo-chat-access-locked-v9');
     if (inputWrap) inputWrap.style.display = '';
     if (stateEl) {
       stateEl.style.display = 'none';
@@ -15545,7 +15554,8 @@ console.log('Inklo patch v36 — applied ✓');
       return;
     }
 
-    inputWrap.style.display = 'none';
+    document.getElementById('page-chat')?.classList.add('inklo-chat-access-locked-v9');
+    inputWrap.style.setProperty('display', 'none', 'important');
     stateEl.style.display = 'flex';
 
     if (state.iBlocked) {
@@ -15567,7 +15577,8 @@ console.log('Inklo patch v36 — applied ✓');
     const inputWrap = document.querySelector('#page-chat .chat-input-wrap');
     const stateEl = ensureBlockStateElement();
     if (!inputWrap || !stateEl) return;
-    inputWrap.style.display = 'none';
+    document.getElementById('page-chat')?.classList.add('inklo-chat-access-locked-v9');
+    inputWrap.style.setProperty('display', 'none', 'important');
     stateEl.style.display = 'flex';
     stateEl.textContent = 'Проверяем доступ к переписке…';
   }
@@ -15603,7 +15614,8 @@ console.log('Inklo patch v36 — applied ✓');
       const inputWrap = document.querySelector('#page-chat .chat-input-wrap');
       const stateEl = ensureBlockStateElement();
       if (inputWrap && stateEl) {
-        inputWrap.style.display = 'none';
+        document.getElementById('page-chat')?.classList.add('inklo-chat-access-locked-v9');
+        inputWrap.style.setProperty('display', 'none', 'important');
         stateEl.style.display = 'flex';
         stateEl.textContent = 'Не удалось проверить доступ. Перезайдите в чат.';
       }
@@ -19374,6 +19386,33 @@ console.log('Inklo patch v36 — applied ✓');
 #app.chat-mode #page-chat .chat-header{position:relative!important;z-index:5!important;}
 #app.chat-mode #page-chat #chat-messages{margin-top:-16px!important;padding-top:28px!important;}
 </style>
+
+<style id="inklo-v9-chat-access-slot-and-theme-strip">
+/* Статус проверки/блокировки занимает нижний слот вместо строки ввода. */
+#app.chat-mode #page-chat.inklo-chat-access-locked-v9 .chat-input-wrap{
+  display:none!important;
+}
+#app.chat-mode #page-chat #inklo-blocked-chat-state-v9{
+  position:absolute!important;
+  left:10px!important;
+  right:10px!important;
+  bottom:calc(10px + env(safe-area-inset-bottom,0px))!important;
+  z-index:47!important;
+  width:auto!important;
+  max-width:none!important;
+  box-sizing:border-box!important;
+}
+#app.chat-mode #page-chat.inklo-chat-access-locked-v9 #chat-messages{
+  padding-bottom:90px!important;
+}
+/* Нижняя системная полоса и фон под ней повторяют цвет выбранной темы чата. */
+#app.chat-mode #inklo-bottom-strip{
+  background:var(--ibar-bottom,#6c584c)!important;
+}
+#app.chat-mode{
+  background:var(--ibar-bottom,#6c584c)!important;
+}
+</style>
 </body>
 
 
@@ -20399,3 +20438,32 @@ body:has(#app.inklo-kbd-v53) #inklo-bottom-strip{display:none;}
 })();
 
 </script>
+
+<style id="inklo-access-status-theme-colors-v1">
+/* Панели проверки доступа и блокировки: светлые темы — белая поверхность. */
+#app.chat-mode #page-chat #inklo-blocked-chat-state-v9{
+  background:#ffffff!important;
+  color:#3f3531!important;
+  border:1px solid rgba(108,88,76,.18)!important;
+  box-shadow:0 8px 26px rgba(60,40,25,.14)!important;
+}
+#app.chat-mode #page-chat #inklo-blocked-chat-state-v9 button{
+  background:var(--ct-head,#6c584c)!important;
+  background-color:var(--ct-head,#6c584c)!important;
+  color:#ffffff!important;
+  border:0!important;
+  box-shadow:none!important;
+}
+/* В ночной теме панель становится тёмной, кнопка — контрастным акцентом темы. */
+#app.chat-mode #page-chat.inklo-ct-night #inklo-blocked-chat-state-v9{
+  background:#30394b!important;
+  color:#f0f3fa!important;
+  border:1px solid rgba(170,194,255,.22)!important;
+  box-shadow:0 8px 26px rgba(0,0,0,.32)!important;
+}
+#app.chat-mode #page-chat.inklo-ct-night #inklo-blocked-chat-state-v9 button{
+  background:#aac2ff!important;
+  background-color:#aac2ff!important;
+  color:#1f2636!important;
+}
+</style>
