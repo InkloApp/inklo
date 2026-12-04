@@ -20230,14 +20230,19 @@ html,body,#app{touch-action:manipulation}
         
         document.body.appendChild(installScreen);
 
-        // Кнопка "Установить"
-        document.getElementById('inklo-pwa-install-btn').addEventListener('click', function() {
-          if (window.Telegram.WebApp.isVersionAtLeast('8.0')) {
-            window.Telegram.WebApp.addToHomeScreen();
-          } else {
-            alert('Пожалуйста, обновите Telegram, чтобы установить приложение.');
-          }
-        });
+       // Кнопка "Установить" на большом экране
+document.getElementById('inklo-pwa-install-btn').addEventListener('click', function() {
+  if (window.Telegram && window.Telegram.WebApp) {
+    // Принудительно открываем сайт в браузере телефона
+    window.Telegram.WebApp.openLink('https://inkloapp.github.io/inklo/', {
+      external: true,
+      try_instant_view: false
+    });
+  } else {
+    // Если это не Телеграм, просто открываем ссылку
+    window.open('https://inkloapp.github.io/inklo/', '_blank');
+  }
+});
 
         // Кнопка "Продолжить в Telegram" (если человек не хочет ставить)
         document.getElementById('inklo-pwa-skip-btn').addEventListener('click', function() {
