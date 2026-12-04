@@ -20096,7 +20096,7 @@ html,body,#app{touch-action:manipulation}
       const theme=(pg&&pg.dataset.inkloTheme)||'original';
       const chatColor=chatActive ? (THEME_BAR[theme]||DEFAULT_TOP)
         : ((head&&toHex(getComputedStyle(head).backgroundColor))||DEFAULT_TOP);
-      return {top:chatColor,bottom:chatActive?chatColor:'#f7f2ed'};
+      return {top:chatColor,bottom:'#ffffff'};
     }
     return {top:DEFAULT_TOP,bottom:'#ffffff'};
   }
@@ -20109,7 +20109,7 @@ html,body,#app{touch-action:manipulation}
     /* Системные панели красим только ПОСЛЕ отрисовки кадра, иначе они меняются раньше шапки чата. */
     window.__inkloSysBars={top,bottom};
     if(window.__inkloSysBarsRaf)cancelAnimationFrame(window.__inkloSysBarsRaf);
-    window.__inkloSysBarsRaf=requestAnimationFrame(()=>{window.__inkloSysBarsRaf=requestAnimationFrame(()=>{
+    window.__inkloSysBarsRaf=requestAnimationFrame(()=>{(()=>{
       const c=window.__inkloSysBars||{top,bottom};
       let meta=document.querySelector('meta[name="theme-color"]');
       if(!meta){meta=document.createElement('meta');meta.name='theme-color';document.head.appendChild(meta);}
@@ -20122,7 +20122,7 @@ html,body,#app{touch-action:manipulation}
           if(ok('7.10')&&tg.setBottomBarColor)tg.setBottomBarColor(c.bottom);
         }
       }catch(_){}
-    });});
+    })();});
   }
   window.inkloSyncBars=function(force){if(force){lastTop=lastBottom='';}syncBars();};
 
