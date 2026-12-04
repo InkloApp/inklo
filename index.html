@@ -9,6 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="Inklo">
 <link rel="apple-touch-icon" href="https://ilmdaesjbjjqbwrvwvne.supabase.co/storage/v1/object/public/logos/icon.png">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content" />
+<meta name="theme-color" content="#6c584c">
 <title>Inklo</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.39.7/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css" />
@@ -18,19 +19,6 @@
 <link rel="prefetch" href="https://ilmdaesjbjjqbwrvwvne.supabase.co/storage/v1/object/public/logos/3v.png" />
 <link rel="prefetch" href="https://ilmdaesjbjjqbwrvwvne.supabase.co/storage/v1/object/public/logos/4v.png" />
 <style>
-/* ФИКСЫ ОТ АДМИНА (вставлено в начало файла) */
-/* 1. Чат поддержки */
-#page-support { background: #f7f2ed !important; overflow: hidden !important; }
-#page-support .chat-header { border-bottom-left-radius: 16px !important; border-bottom-right-radius: 16px !important; position: relative !important; z-index: 10 !important; }
-body:has(#page-support.active) { background: #f7f2ed !important; }
-
-/* 2. Фикс пересылки сообщений */
-.chat-reply-preview { 
-  position: relative !important; 
-  z-index: 99 !important; 
-  width: 100% !important; 
-  box-sizing: border-box !important; 
-}
   * { margin:0; padding:0; box-sizing:border-box; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans', sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji'; }
   /* ===== ЗАЩИТА ОТ СОХРАНЕНИЯ ИЗОБРАЖЕНИЙ И ВИДЕО ===== */
   img, video, canvas, picture, svg {
@@ -1391,7 +1379,9 @@ html.inklo-network-gate-v63 #scroll-top-btn{display:none!important;visibility:hi
         </div>
         <div class="chat-messages" id="chat-messages"></div>
         <button class="chat-scroll-down-btn" id="chat-scroll-down-btn" title="К новым сообщениям"><i class="fas fa-arrow-down"></i><span class="chat-scroll-badge" id="chat-scroll-badge" style="display:none;">0</span></button>
-        <div class="chat-reply-preview" id="chat-reply-preview" style="display:none;">
+        <div class="chat-input-wrap">
+          <div class="emoji-picker" id="emoji-picker"><div class="emoji-grid" id="emoji-grid"></div></div>
+          <div class="inklo-composer-previews" id="inklo-composer-previews"><div class="chat-reply-preview" id="chat-reply-preview" style="display:none;">
           <div class="chat-reply-info">
             <div class="chat-reply-name" id="chat-reply-name"></div>
             <div class="chat-reply-text" id="chat-reply-text"></div>
@@ -1401,9 +1391,7 @@ html.inklo-network-gate-v63 #scroll-top-btn{display:none!important;visibility:hi
         <div class="chat-attach-preview" id="chat-attach-preview" style="display:none;">
   <div class="attach-thumbs" id="chat-attach-thumbs"></div>
   <span class="attach-count" id="chat-attach-count">0/5</span>
-</div>
-        <div class="chat-input-wrap">
-          <div class="emoji-picker" id="emoji-picker"><div class="emoji-grid" id="emoji-grid"></div></div>
+</div></div>
           <div class="chat-input-row">
             <button class="icon-btn" id="chat-attach-btn" title="Прикрепить"><i class="fas fa-paperclip"></i></button>
             <button class="icon-btn" id="chat-emoji-btn" title="Эмодзи"><i class="far fa-smile"></i></button>
@@ -15361,6 +15349,7 @@ console.log('Inklo patch v36 — applied ✓');
     const profileFetches = {};
     const baseOpenChat = openChat;
     openChat = async function (...args) {
+      const __inkloTok = window.__inkloOpenToken;
       try {
         const id = String(args[0] || '');
         const chat = (allChats || []).find(c => String(c.id) === id);
@@ -15378,6 +15367,7 @@ console.log('Inklo patch v36 — applied ✓');
           }
         }
       } catch (e) { console.warn('Partner profile prefetch failed:', e); }
+      if (window.__inkloOpenToken !== __inkloTok) return;
       const openPromise = baseOpenChat.apply(this, args);
       // Группа: сразу подставляем участников из кэша (синхронная часть openChat уже сбросила карту),
       // а свежие данные подтягиваются в фоне — чат открывается без ожидания двух запросов.
@@ -19341,7 +19331,7 @@ console.log('Inklo patch v36 — applied ✓');
    }
    let result;
    try{result=await originalOpen.apply(this,arguments);}finally{window.__inkloBarsChatId=null;}
-   apply(cid||undefined);requestAnimationFrame(()=>apply(cid||undefined));
+   if(!cid||String(chatId())===cid){apply(cid||undefined);requestAnimationFrame(()=>{if(!cid||String(chatId())===cid)apply(cid||undefined);});}
    return result;
   };
   wrapped.__inkloBgWrapped=true;window.openChat=wrapped;
@@ -20106,7 +20096,7 @@ html,body,#app{touch-action:manipulation}
       const theme=(pg&&pg.dataset.inkloTheme)||'original';
       const chatColor=chatActive ? (THEME_BAR[theme]||DEFAULT_TOP)
         : ((head&&toHex(getComputedStyle(head).backgroundColor))||DEFAULT_TOP);
-      return {top:chatColor,bottom:'#ffffff'};
+      return {top:chatColor,bottom:chatActive?chatColor:'#f7f2ed'};
     }
     return {top:DEFAULT_TOP,bottom:'#ffffff'};
   }
@@ -20152,55 +20142,8 @@ html,body,#app{touch-action:manipulation}
 })();
 </script>
 
-<style id="inklo-ui-stabilization-v1">
-  :root { --ibar-bottom: #ffffff !important; }
-  @media (max-width:499px) {
-    body {
-      background:
-        linear-gradient(var(--ibar-top,#6c584c),var(--ibar-top,#6c584c)) top left/100% var(--ibar-ti,env(safe-area-inset-top,0px)) no-repeat,
-        linear-gradient(#fff,#fff) bottom left/100% max(env(safe-area-inset-bottom,0px),var(--tg-safe-area-inset-bottom,0px)) no-repeat,
-        var(--ibar-top,#6c584c) !important;
-    }
-  }
-  #app.chat-mode { background:#fff !important; transition:none !important; }
-  #app.chat-mode #main-content { background:transparent !important; }
-  #page-chat.active > .chat-header,
-  #page-support.active > .chat-header {
-    display:flex !important; flex:0 0 auto !important; min-height:72px;
-    align-items:center !important; opacity:1 !important; visibility:visible !important;
-    color:#fff !important; border-bottom-left-radius:16px !important;
-    border-bottom-right-radius:16px !important; overflow:visible; position:relative;
-    z-index:5; transition:none !important;
-    -webkit-backface-visibility:hidden; backface-visibility:hidden;
-  }
-  #page-chat.active > .chat-header { background:var(--ct-head,#6c584c) !important; }
-  #page-support.active > .chat-header { background:#6c584c !important; border-radius:0 0 16px 16px !important; }
-  #page-chat.active .chat-header-name, #page-chat.active .chat-header-status,
-  #page-support.active .chat-header-name, #page-support.active .chat-header-status {
-    color:#fff !important; opacity:1;
-  }
-  #page-chat.active .chat-header-avatar, #page-support.active .chat-header-avatar {
-    flex:0 0 52px; width:52px; height:52px; min-width:52px; min-height:52px;
-    border-radius:50% !important; overflow:hidden;
-  }
-  #page-support.active .chat-messages { flex:1 1 auto !important; min-height:0 !important; }
-  #page-support.active .chat-input-wrap {
-    flex:0 0 auto !important; background:#fff !important;
-    padding-bottom:max(10px,env(safe-area-inset-bottom,0px)) !important;
-  }
-</style>
-<script id="inklo-ui-stabilization-v1-js">
-(function(){
-  function syncInkloUiBars(){
-    document.documentElement.style.setProperty('--ibar-bottom','#ffffff');
-    if(window.inkloSyncBars) window.inkloSyncBars(true);
-    document.documentElement.style.setProperty('--ibar-bottom','#ffffff');
-  }
-  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',syncInkloUiBars,{once:true});
-  else syncInkloUiBars();
-  window.addEventListener('pageshow',syncInkloUiBars);
-})();
-</script>
+
+
 <script>
   document.addEventListener('DOMContentLoaded', function() {
     // Проверяем, открыто ли приложение именно внутри Telegram
@@ -20257,52 +20200,6 @@ html,body,#app{touch-action:manipulation}
     }
   });
 </script>
-<style>
-/* 3. Фикс для чата поддержки (убираем коричневый блок и возвращаем закругления) */
-#page-support { background: #f7f2ed !important; overflow: hidden !important; }
-#page-support .chat-header { border-bottom-left-radius: 16px !important; border-bottom-right-radius: 16px !important; position: relative !important; z-index: 10 !important; }
-body:has(#page-support.active) { background: #f7f2ed !important; }
-</style>
-
-<script>
-document.addEventListener('DOMContentLoaded', function() {
-    const colors = {
-      'inklo-ct-rose': '#8e4b5c', 'inklo-ct-sage': '#4f6f58',
-      'inklo-ct-lavender': '#6a5b93', 'inklo-ct-night': '#1f2636', 'default': '#6c584c'
-    };
-    const pageChat = document.getElementById('page-chat');
-    if (!pageChat) return;
-
-    // 1. Меняем цвет нижней панели (даже на GitHub) и панелей в ТГ
-    function updateSystemColor() {
-      let currentColor = colors['default'];
-      for (const [cls, color] of Object.entries(colors)) {
-        if (cls !== 'default' && pageChat.classList.contains(cls)) { currentColor = color; break; }
-      }
-      
-      let meta = document.querySelector('meta[name="theme-color"]');
-      if (meta) meta.setAttribute('content', currentColor);
-      
-      // Красим body (это меняет цвет нижней панели на Android)
-      document.body.style.backgroundColor = currentColor;
-
-      if (window.Telegram && window.Telegram.WebApp) {
-        window.Telegram.WebApp.setHeaderColor(currentColor);
-        if (window.Telegram.WebApp.setBottomBarColor) {
-          window.Telegram.WebApp.setBottomBarColor(currentColor);
-        }
-      }
-    }
-
-    // 2. Следим за сменой темы (чтобы не было задержки)
-    const observer = new MutationObserver(updateSystemColor);
-    observer.observe(pageChat, { attributes: true, attributeFilter: ['class'] });
-    updateSystemColor();
-    
-    // Принудительно применяем цвет сразу при загрузке (если тема уже сохранена)
-    setTimeout(updateSystemColor, 100);
-});
-</script>
 <script>
   // Перехватываем кнопку установки, чтобы открывать сайт в настоящем браузере
   document.addEventListener('DOMContentLoaded', function() {
@@ -20340,20 +20237,146 @@ document.addEventListener('DOMContentLoaded', function() {
     }, 500); // Задержка 500 мс
   });
 </script>
-<script>
-  // Защита от перепутывания чатов (Race Condition)
-  document.addEventListener('DOMContentLoaded', function() {
-    // Ждем 1 секунду, чтобы все твои базовые скрипты загрузились
-    setTimeout(() => {
-      // Если функция отрисовки сообщений существует, мы её оборачиваем
-      if (typeof renderMessages === 'function') {
-        const originalRender = renderMessages;
-        renderMessages = function() {
-          // Если чат уже переключился, пока мы грузили данные — не рисуем старый!
-          if (!currentChatId || currentChatId === 'undefined') return;
-          return originalRender.apply(this, arguments);
-        };
+
+<style id="inklo-final-fix-v1">
+/* ===== Inklo final fix v1 — последний слой, единственный источник правды для полос и чата ===== */
+
+/* 1. Системные полосы. Цвет фона под приложением = нижняя полоса, верхняя безопасная зона = цвет шапки. */
+@media (max-width:499px){
+  html{background:var(--ibar-bottom,#ffffff)!important;}
+  body{background:
+    linear-gradient(var(--ibar-top,#6c584c),var(--ibar-top,#6c584c)) top left/100% var(--ibar-ti,env(safe-area-inset-top,0px)) no-repeat,
+    var(--ibar-bottom,#ffffff)!important;}
+  /* страница чата заканчивается над жест-полосой, под ней виден цвет темы (#app.chat-mode) */
+  #app.chat-mode:not(.inklo-kbd-v53) #page-chat.active,
+  #app.chat-mode:not(.inklo-kbd-v53) #page-support.active{bottom:var(--ibar-bi,env(safe-area-inset-bottom,0px))!important;}
+  #app.chat-mode:not(.inklo-kbd-v53) #page-chat .chat-input-wrap,
+  #app.chat-mode:not(.inklo-kbd-v53) #page-support .chat-input-wrap{padding-bottom:10px!important;}
+}
+#app.chat-mode{background:var(--ibar-bottom,#ffffff)!important;transition:none!important;}
+#app.chat-mode #main-content{background:transparent!important;}
+
+/* 2. Шапка чата: тема уже стоит на странице до показа, никаких переходов цвета */
+#app #page-chat.active > .chat-header,
+#app #page-support.active > .chat-header{
+  display:flex!important;flex:0 0 auto!important;min-height:72px;align-items:center!important;
+  opacity:1!important;visibility:visible!important;color:#fff!important;
+  border-radius:0 0 16px 16px!important;overflow:visible;position:relative!important;z-index:10!important;
+  transition:none!important;-webkit-backface-visibility:hidden;backface-visibility:hidden;
+}
+#app #page-chat.active > .chat-header{background:var(--ct-head,#6c584c)!important;}
+#app #page-chat.active .chat-header-name,#app #page-chat.active .chat-header-status,
+#app #page-support.active .chat-header-name,#app #page-support.active .chat-header-status{color:#fff!important;opacity:1;}
+#app #page-chat.active .chat-header-avatar,#app #page-support.active .chat-header-avatar{
+  flex:0 0 52px;width:52px;height:52px;min-width:52px;min-height:52px;border-radius:50%!important;overflow:hidden;
+}
+
+/* 3. Чат поддержки: та же схема, что и у обычного чата, без коричневых блоков */
+#app #page-support.active{background:#f7f2ed!important;overflow:hidden!important;}
+#app #page-support.active > .chat-header{background:#6c584c!important;}
+#app.chat-mode #page-support #support-messages{
+  flex:1 1 auto!important;min-height:0!important;background:#f7f2ed!important;
+  margin-top:-16px!important;padding-top:28px!important;
+}
+#app.chat-mode #page-support .chat-input-wrap{
+  background:transparent!important;border:0!important;box-shadow:none!important;
+  padding:0 10px calc(10px + env(safe-area-inset-bottom,0px))!important;flex:0 0 auto!important;
+}
+#app.chat-mode.inklo-kbd-v53 #page-support .chat-input-wrap{padding-bottom:8px!important;}
+
+/* 4. Плашка ответа / вложений — внутри плавающей строки ввода, над капсулой */
+#app.chat-mode #page-chat .chat-input-wrap .inklo-composer-previews{pointer-events:none;position:relative;z-index:2;}
+#app.chat-mode #page-chat .chat-input-wrap .chat-reply-preview,
+#app.chat-mode #page-chat .chat-input-wrap .chat-attach-preview{
+  position:relative!important;z-index:2!important;width:auto!important;margin:0 4px 6px!important;
+  border-radius:18px!important;background:rgba(255,255,255,.98)!important;
+  border-left:3px solid var(--ct-ring,#8B6F47)!important;
+  box-shadow:0 6px 20px rgba(60,40,25,.16)!important;pointer-events:auto!important;
+}
+#app.chat-mode #page-chat #chat-messages{
+  padding-bottom:calc(var(--inklo-composer-h,76px) + 10px)!important;
+}
+
+</style>
+<script id="inklo-final-fix-v1-js">
+(function(){
+  'use strict';
+  if (window.__inkloFinalFixV1) return;
+  window.__inkloFinalFixV1 = true;
+
+  /* 1. Каждый openChat получает номер: устаревший (медленный) вызов не перебьёт новый чат */
+  window.__inkloOpenToken = window.__inkloOpenToken || 0;
+  try {
+    const baseOpen = openChat;
+    openChat = async function (chatId, ...rest) {
+      window.__inkloOpenToken = (window.__inkloOpenToken || 0) + 1;
+      return baseOpen.call(this, chatId, ...rest);
+    };
+  } catch (e) { console.warn('final-fix: openChat wrap failed', e); }
+
+  /* 2. Тема чата и цвета полос ставятся ДО показа страницы чата */
+  try {
+    const baseShow = showPage;
+    showPage = function (pageId, ...rest) {
+      if (pageId === 'chat') {
+        try { if (window.inkloApplyChatBackground && currentChatId) window.inkloApplyChatBackground(String(currentChatId)); } catch (_) {}
       }
-    }, 1000);
-  });
+      const r = baseShow.call(this, pageId, ...rest);
+      try { if (window.inkloSyncBars) window.inkloSyncBars(true); } catch (_) {}
+      return r;
+    };
+  } catch (e) { console.warn('final-fix: showPage wrap failed', e); }
+
+  /* 3. Сообщения чужого чата никогда не рисуются в текущем */
+  try {
+    const baseRender = renderMessages;
+    renderMessages = function (...args) {
+      try {
+        const cid = currentChatId ? String(currentChatId) : '';
+        if (cid && Array.isArray(chatMessages) && chatMessages.some(m => m && m.chat_id && String(m.chat_id) !== cid)) {
+          const own = chatMessages.filter(m => !m || !m.chat_id || String(m.chat_id) === cid);
+          if (!own.length) return;        // остаётся спиннер, пока не придут сообщения этого чата
+          chatMessages = own;
+        }
+      } catch (_) {}
+      return baseRender.apply(this, args);
+    };
+    // чистим кэш, куда раньше могли попасть чужие сообщения
+    const mem = window.__inkloChatCacheV44;
+    if (mem) Object.keys(mem).forEach(k => {
+      const rows = mem[k];
+      if (Array.isArray(rows) && rows.some(r => r && r.chat_id && String(r.chat_id) !== String(k))) delete mem[k];
+    });
+  } catch (e) { console.warn('final-fix: renderMessages wrap failed', e); }
+
+  /* 4. Высота плавающей строки ввода (с плашкой ответа) → отступ списка сообщений */
+  function watchComposer() {
+    const w = document.querySelector('#page-chat .chat-input-wrap');
+    if (!w || w.__inkloRO) return;
+    w.__inkloRO = true;
+    const set = () => { const h = w.offsetHeight; if (h > 0) document.documentElement.style.setProperty('--inklo-composer-h', h + 'px'); };
+    if (window.ResizeObserver) new ResizeObserver(set).observe(w);
+    set();
+    ['chat-reply-preview', 'chat-attach-preview'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) new MutationObserver(set).observe(el, { attributes: true, attributeFilter: ['style'] });
+    });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watchComposer); else watchComposer();
+
+  /* 5. Старый service worker мог отдавать устаревший index.html с GitHub — снимаем его один раз */
+  try {
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.getRegistrations().then(regs => {
+        if (!regs.length) return;
+        Promise.all(regs.map(r => r.unregister()))
+          .then(() => ('caches' in window ? caches.keys().then(ks => Promise.all(ks.map(k => caches.delete(k)))) : null))
+          .then(() => { try { if (!sessionStorage.getItem('inkloSwPurgedV1')) { sessionStorage.setItem('inkloSwPurgedV1', '1'); location.reload(); } } catch (_) {} });
+      }).catch(() => {});
+    }
+  } catch (_) {}
+
+  try { if (window.inkloSyncBars) window.inkloSyncBars(true); } catch (_) {}
+})();
+
 </script>
