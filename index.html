@@ -20106,17 +20106,23 @@ html,body,#app{touch-action:manipulation}
     lastTop=top;lastBottom=bottom;
     const root=document.documentElement;
     root.style.setProperty('--ibar-top',top);root.style.setProperty('--ibar-bottom',bottom);
-    let meta=document.querySelector('meta[name="theme-color"]');
-    if(!meta){meta=document.createElement('meta');meta.name='theme-color';document.head.appendChild(meta);}
-    meta.content=top;
-    try{
-      const tg=window.Telegram&&window.Telegram.WebApp;
-      if(tg){
-        const ok=v=>tg.isVersionAtLeast&&tg.isVersionAtLeast(v);
-        if(ok('6.1')){tg.setHeaderColor(top);tg.setBackgroundColor(bottom);}
-        if(ok('7.10')&&tg.setBottomBarColor)tg.setBottomBarColor(bottom);
-      }
-    }catch(_){}
+    /* Системные панели красим только ПОСЛЕ отрисовки кадра, иначе они меняются раньше шапки чата. */
+    window.__inkloSysBars={top,bottom};
+    if(window.__inkloSysBarsRaf)cancelAnimationFrame(window.__inkloSysBarsRaf);
+    window.__inkloSysBarsRaf=requestAnimationFrame(()=>{window.__inkloSysBarsRaf=requestAnimationFrame(()=>{
+      const c=window.__inkloSysBars||{top,bottom};
+      let meta=document.querySelector('meta[name="theme-color"]');
+      if(!meta){meta=document.createElement('meta');meta.name='theme-color';document.head.appendChild(meta);}
+      meta.content=c.top;
+      try{
+        const tg=window.Telegram&&window.Telegram.WebApp;
+        if(tg){
+          const ok=v=>tg.isVersionAtLeast&&tg.isVersionAtLeast(v);
+          if(ok('6.1')){tg.setHeaderColor(c.top);tg.setBackgroundColor(c.bottom);}
+          if(ok('7.10')&&tg.setBottomBarColor)tg.setBottomBarColor(c.bottom);
+        }
+      }catch(_){}
+    });});
   }
   window.inkloSyncBars=function(force){if(force){lastTop=lastBottom='';}syncBars();};
 
@@ -20284,6 +20290,10 @@ html,body,#app{touch-action:manipulation}
 }
 #app.chat-mode.inklo-kbd-v53 #page-support .chat-input-wrap{padding-bottom:8px!important;}
 
+#inklo-bottom-strip{position:fixed;left:0;right:0;bottom:0;width:100%;height:var(--ibar-bi,env(safe-area-inset-bottom,0px));background:var(--ibar-bottom,#ffffff);pointer-events:none;z-index:2147483000;}
+body:has(#app.inklo-kbd-v53) #inklo-bottom-strip{display:none;}
+@media (min-width:500px){#inklo-bottom-strip{display:none;}}
+
 /* 4. Плашка ответа / вложений — внутри плавающей строки ввода, над капсулой */
 #app.chat-mode #page-chat .chat-input-wrap .inklo-composer-previews{pointer-events:none;position:relative;z-index:2;}
 #app.chat-mode #page-chat .chat-input-wrap .chat-reply-preview,
@@ -20376,6 +20386,10 @@ html,body,#app{touch-action:manipulation}
     }
   } catch (_) {}
 
+  (function(){
+    function mk(){ if(document.getElementById('inklo-bottom-strip')||!document.body)return; const d=document.createElement('div'); d.id='inklo-bottom-strip'; d.setAttribute('aria-hidden','true'); document.body.appendChild(d); }
+    if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mk);else mk();
+  })();
   try { if (window.inkloSyncBars) window.inkloSyncBars(true); } catch (_) {}
 })();
 
