@@ -19215,26 +19215,54 @@ console.log('Inklo patch v36 — applied ✓');
   {id:'lavender',name:'Лаванда',cls:'inklo-ct-lavender',sw:'linear-gradient(135deg,#6a5b93 60%,#e4d9ff 60%)'},
   {id:'night',name:'Ночная',cls:'inklo-ct-night',sw:'linear-gradient(135deg,#1f2636 45%,#4a5a84 45%,#4a5a84 75%,#aac2ff 75%)'}
  ];
+ /* ===== Хранилище: localStorage + зеркало в Telegram CloudStorage (id темы/фона) и IndexedDB (своё фото) =====
+    localStorage в Telegram WebView периодически очищается — поэтому настройки дублируются и восстанавливаются. */
+ const mem={};
+ const tgCloud=()=>{try{const w=window.Telegram&&window.Telegram.WebApp;return(w&&w.CloudStorage&&w.isVersionAtLeast&&w.isVersionAtLeast('6.9'))?w.CloudStorage:null;}catch(_){return null;}};
+ const cloudKeyOk=k=>/^[A-Za-z0-9_-]{1,128}$/.test(k);
+ function lsGet(k){let v=null;try{v=localStorage.getItem(k);}catch(_){}if(v==null&&mem[k]!=null)v=mem[k];return v;}
+ function lsSet(k,v,cloud){mem[k]=v;try{localStorage.setItem(k,v);}catch(_){}if(cloud){const c=tgCloud();if(c&&cloudKeyOk(k)){try{c.setItem(k,v,()=>{});}catch(_){}}}}
+ function lsDel(k,cloud){delete mem[k];try{localStorage.removeItem(k);}catch(_){}if(cloud){const c=tgCloud();if(c&&cloudKeyOk(k)){try{c.removeItem(k,()=>{});}catch(_){}}}}
+ let idbP=null;
+ function idb(){if(idbP)return idbP;idbP=new Promise(res=>{try{const r=indexedDB.open('inklo-chat-bg',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>res(null);}catch(_){res(null);}});return idbP;}
+ async function idbGet(k){const d=await idb();if(!d)return null;return new Promise(res=>{try{const q=d.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>res(q.result||null);q.onerror=()=>res(null);}catch(_){res(null);}});}
+ async function idbSet(k,v){const d=await idb();if(!d)return;try{d.transaction('kv','readwrite').objectStore('kv').put(v,k);}catch(_){}}
+ async function idbDel(k){const d=await idb();if(!d)return;try{d.transaction('kv','readwrite').objectStore('kv').delete(k);}catch(_){}}
+ const PFX='inklo_chat_';
+ function hydrateCloud(){
+  const c=tgCloud();if(!c)return;
+  try{c.getKeys((e,keys)=>{if(e||!Array.isArray(keys))return;const want=keys.filter(k=>k.indexOf(PFX)===0);if(!want.length)return;
+   c.getItems(want,(e2,vals)=>{if(e2||!vals)return;let changed=false;
+    want.forEach(k=>{const v=vals[k];if(v&&lsGet(k)==null){mem[k]=v;try{localStorage.setItem(k,v);}catch(_){}changed=true;}});
+    if(changed){try{apply(chatId()||undefined);}catch(_){}}});});}catch(_){}
+ }
+ async function hydrateCustom(id){
+  if(!id||lsGet(customKey(id)))return;
+  const v=await idbGet(customKey(id));
+  if(v){mem[customKey(id)]=v;try{localStorage.setItem(customKey(id),v);}catch(_){}}
+ }
  const themeKey=id=>'inklo_chat_theme_v1_'+String(id||'');
- function readTheme(){try{return localStorage.getItem(themeKey(chatId()))||'original';}catch(_){return 'original';}}
- function applyTheme(){
+ function readTheme(id){id=id||chatId();return lsGet(themeKey(id))||'original';}
+ function applyTheme(id){
   const pg=document.getElementById('page-chat');if(!pg)return;
   pg.classList.remove('inklo-ct',...themes.map(t=>t.cls).filter(Boolean));
-  const t=themes.find(x=>x.id===readTheme())||themes[0];
+  const t=themes.find(x=>x.id===readTheme(id))||themes[0];
   if(t.cls){pg.classList.add('inklo-ct',t.cls);}
   pg.dataset.inkloTheme=t.id;
+  try{window.inkloSyncBars&&window.inkloSyncBars(true);}catch(_){}
  }
- function saveTheme(id){try{localStorage.setItem(themeKey(chatId()),id);}catch(_){}applyTheme();}
+ function saveTheme(id){lsSet(themeKey(chatId()),id,true);applyTheme();}
  const chatId=()=>{try{return String(currentChatId??'');}catch(_){return String(window.currentChatId??'');}};
  const storageKey=id=>'inklo_chat_background_v3_'+String(id||'');
  const customKey=id=>'inklo_chat_background_custom_v3_'+String(id||'');
  const box=()=>document.getElementById('chat-messages');
- function read(){try{return localStorage.getItem(storageKey(chatId()))||'original';}catch(_){return 'original';}}
- function readCustom(){try{return localStorage.getItem(customKey(chatId()))||'';}catch(_){return '';}}
- function apply(){
-  const m=box();if(!m||!chatId())return;
-  applyTheme();
-  const custom=readCustom(),chosen=choices.find(c=>c.id===read())||choices[0];
+ function read(id){return lsGet(storageKey(id||chatId()))||'original';}
+ function readCustom(id){return lsGet(customKey(id||chatId()))||'';}
+ function apply(id){
+  const cid=id||chatId();
+  const m=box();if(!m||!cid)return;
+  applyTheme(cid);
+  const custom=readCustom(cid),chosen=choices.find(c=>c.id===read(cid))||choices[0];
   m.classList.remove('chat-bg-theme-default','chat-bg-theme-paper','chat-bg-theme-blush','chat-bg-theme-sage','chat-bg-theme-lavender','chat-bg-theme-night',...choices.map(c=>c.cls));
   m.classList.add(chosen.cls);m.dataset.inkloBackground=chosen.id;
   if(custom){
@@ -19247,8 +19275,9 @@ console.log('Inklo patch v36 — applied ✓');
    ['background-image','background-size','background-position','background-repeat','background-color'].forEach(p=>m.style.removeProperty(p));
    // CSS class has !important so set the actual original or selected palette.
   }
+  try{window.inkloSyncBars&&window.inkloSyncBars(true);}catch(_){}
  }
- function save(id){try{localStorage.setItem(storageKey(chatId()),id);localStorage.removeItem(customKey(chatId()));}catch(_){}apply();}
+ function save(id){lsSet(storageKey(chatId()),id,true);lsDel(customKey(chatId()));idbDel(customKey(chatId()));apply();}
  function swatch(id){
   const styles={original:'background:#f7f2ed',blush:'background:linear-gradient(135deg,#f6d8de,#ffffff)',sage:'background:linear-gradient(135deg,#d3e4d2,#ffffff)',lavender:'background:linear-gradient(135deg,#ddd2f0,#ffffff)',night:'background:linear-gradient(135deg,#343e52,#1e2430)'};
   return styles[id]||styles.original;
@@ -19265,11 +19294,11 @@ console.log('Inklo patch v36 — applied ✓');
    const f=input.files&&input.files[0];if(!f||!f.type.startsWith('image/'))return;
    const rd=new FileReader();rd.onload=()=>{const im=new Image();im.onload=()=>{
     const max=1400,scale=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.width*scale));c.height=Math.max(1,Math.round(im.height*scale));c.getContext('2d').drawImage(im,0,0,c.width,c.height);
-    const data=c.toDataURL('image/jpeg',.78);try{localStorage.setItem(customKey(chatId()),data);localStorage.setItem(storageKey(chatId()),'original');}catch(_){alert('Не удалось сохранить изображение. Попробуйте выбрать фото меньшего размера.');return;}
+    const data=c.toDataURL('image/jpeg',.78);lsSet(customKey(chatId()),data,false);lsSet(storageKey(chatId()),'original',true);idbSet(customKey(chatId()),data);if(lsGet(customKey(chatId()))!==data){alert('Не удалось сохранить изображение. Попробуйте выбрать фото меньшего размера.');return;}
     apply();overlay.querySelectorAll('[data-cbg]').forEach(b=>b.classList.remove('active'));overlay.querySelector('.cbg-remove-custom').hidden=false;
    };im.onerror=()=>alert('Не удалось открыть изображение.');im.src=rd.result;};rd.readAsDataURL(f);
   });
-  overlay.querySelector('.cbg-remove-custom').addEventListener('click',()=>{try{localStorage.removeItem(customKey(chatId()));}catch(_){}save('original');overlay.querySelectorAll('[data-cbg]').forEach(b=>b.classList.toggle('active',b.dataset.cbg==='original'));overlay.querySelector('.cbg-remove-custom').hidden=true;});
+  overlay.querySelector('.cbg-remove-custom').addEventListener('click',()=>{lsDel(customKey(chatId()),false);idbDel(customKey(chatId()));save('original');overlay.querySelectorAll('[data-cbg]').forEach(b=>b.classList.toggle('active',b.dataset.cbg==='original'));overlay.querySelector('.cbg-remove-custom').hidden=true;});
   document.body.appendChild(overlay);
  }
  // Attach directly to the actual menu item so other delegated menu handlers cannot swallow it.
@@ -19278,11 +19307,23 @@ console.log('Inklo patch v36 — applied ✓');
  // Apply after each chat navigation; this is the critical timing missing in the previous version.
  const originalOpen=window.openChat;
  if(typeof originalOpen==='function'&&!originalOpen.__inkloBgWrapped){
-  const wrapped=async function(id){const result=await originalOpen.apply(this,arguments);requestAnimationFrame(apply);return result;};
+  const wrapped=async function(id){
+   const cid=String(id||'').trim();
+   if(cid&&cid!=='__support__'){
+    // Тема, фон и цвет панелей применяются сразу, ДО сетевых запросов и показа страницы чата
+    try{window.__inkloBarsChatId=cid;apply(cid);}catch(_){}
+    hydrateCustom(cid).then(()=>{if(String(chatId())===cid||window.__inkloBarsChatId===cid)apply(cid);});
+   }
+   let result;
+   try{result=await originalOpen.apply(this,arguments);}finally{window.__inkloBarsChatId=null;}
+   apply(cid||undefined);requestAnimationFrame(()=>apply(cid||undefined));
+   return result;
+  };
   wrapped.__inkloBgWrapped=true;window.openChat=wrapped;
  }
  document.addEventListener('click',e=>{if(e.target.closest('#chat-menu-btn'))requestAnimationFrame(apply);},true);
- document.addEventListener('DOMContentLoaded',apply);
+ document.addEventListener('DOMContentLoaded',()=>{hydrateCloud();apply();});
+ hydrateCloud();
  const m=box();if(m)new MutationObserver(()=>{if(chatId())apply();}).observe(m,{childList:true});
  window.inkloApplyChatBackground=apply;
 })();
@@ -19952,6 +19993,9 @@ html,body,#app{touch-action:manipulation}
     linear-gradient(var(--ibar-bottom),var(--ibar-bottom)) bottom left/100% var(--ibar-bi) no-repeat,
     var(--ibar-top)!important;}
 }
+/* Нижняя панель (область под плавающим меню + жест-полоса) в чате — цвет темы чата */
+#app.chat-mode{background:var(--ibar-bottom,#6c584c)!important;transition:none!important;}
+#app .chat-header{transition:none!important;}
 </style>
 <script id="inklo-v76-fixes-js">
 (function(){
@@ -20017,7 +20061,9 @@ html,body,#app{touch-action:manipulation}
   }catch(e){console.warn('v76 deletePost guard failed',e);}
 
   /* ---------- 3. Цвет статус-бара и нижней полосы в цвет темы чата ---------- */
-  const BG_BOTTOM={original:'#f7f2ed',blush:'#ffffff',sage:'#ffffff',lavender:'#ffffff',night:'#1e2430'};
+  /* Цвет шапки/низа берётся прямо из темы чата (а не из computed-style, который отстаёт и мигает) */
+  const THEME_BAR={original:'#6c584c',rose:'#8e4b5c',sage:'#4f6f58',lavender:'#6a5b93',night:'#1f2636'};
+  const DEFAULT_TOP='#6c584c';
   function toHex(c){
     const m=String(c||'').match(/rgba?\(\s*(\d+)[ ,]+(\d+)[ ,]+(\d+)(?:[ ,/]+([\d.]+))?/);
     if(!m||(m[4]!==undefined&&parseFloat(m[4])===0))return null;
@@ -20026,19 +20072,20 @@ html,body,#app{touch-action:manipulation}
   let lastTop='',lastBottom='';
   function computeBars(){
     const app=document.getElementById('app');
-    let top='#6c584c',bottom=null;
-    if(app&&app.classList.contains('chat-mode')){
+    const pg=document.getElementById('page-chat');
+    const chatActive=!!(app&&app.classList.contains('chat-mode')&&pg&&pg.classList.contains('active'));
+    // чат открывается (запросы ещё идут) или уже открыт — цвет темы известен сразу
+    if(chatActive||window.__inkloBarsChatId){
+      const c=THEME_BAR[(pg&&pg.dataset.inkloTheme)||'original']||DEFAULT_TOP;
+      if(chatActive)return {top:c,bottom:c};
+    }
+    if(app&&app.classList.contains('chat-mode')){ // чат поддержки
       const page=document.querySelector('#app .page.active');
       const head=page&&page.querySelector('.chat-header');
-      top=(head&&toHex(getComputedStyle(head).backgroundColor))||top;
-      if(page&&page.id==='page-chat'){
-        const m=document.getElementById('chat-messages');
-        const custom=m&&m.style.backgroundImage&&m.style.backgroundImage!=='none';
-        bottom=custom?'#f7f2ed':(BG_BOTTOM[(m&&m.dataset.inkloBackground)||'original']||'#f7f2ed');
-      }else bottom='#f7f2ed';
+      const c=(head&&toHex(getComputedStyle(head).backgroundColor))||DEFAULT_TOP;
+      return {top:c,bottom:c};
     }
-    if(!bottom)bottom=(app&&toHex(getComputedStyle(app).backgroundColor))||'#ffffff';
-    return {top,bottom};
+    return {top:DEFAULT_TOP,bottom:(app&&toHex(getComputedStyle(app).backgroundColor))||'#ffffff'};
   }
   function syncBars(){
     const {top,bottom}=computeBars();
@@ -20052,12 +20099,13 @@ html,body,#app{touch-action:manipulation}
     try{
       const tg=window.Telegram&&window.Telegram.WebApp;
       if(tg){
-        // всё одним проходом, чтобы верх, низ и фон менялись разом
-        if(tg.isVersionAtLeast&&tg.isVersionAtLeast('6.1')){tg.setHeaderColor(top);tg.setBackgroundColor(bottom);}
-        if(tg.isVersionAtLeast&&tg.isVersionAtLeast('7.10')&&tg.setBottomBarColor)tg.setBottomBarColor(bottom);
+        const ok=v=>tg.isVersionAtLeast&&tg.isVersionAtLeast(v);
+        if(ok('6.1')){tg.setHeaderColor(top);tg.setBackgroundColor(bottom);}
+        if(ok('7.10')&&tg.setBottomBarColor)tg.setBottomBarColor(bottom);
       }
     }catch(_){}
   }
+  window.inkloSyncBars=function(force){if(force){lastTop=lastBottom='';}syncBars();};
 
   /* ---------- общий наблюдатель ---------- */
   let raf=0;
@@ -20069,7 +20117,7 @@ html,body,#app{touch-action:manipulation}
     schedule();
     new MutationObserver(schedule).observe(document.body,{childList:true,subtree:true});
     const app=document.getElementById('app');
-    if(app)new MutationObserver(schedule).observe(app,{attributes:true,subtree:true,attributeFilter:['class','data-inklo-theme','data-inklo-background']});
+    if(app)new MutationObserver(()=>{syncBars();schedule();}).observe(app,{attributes:true,subtree:true,attributeFilter:['class','data-inklo-theme','data-inklo-background']});
     const m=document.getElementById('chat-messages');
     if(m)new MutationObserver(schedule).observe(m,{attributes:true,attributeFilter:['style','class','data-inklo-background']});
     window.addEventListener('pageshow',schedule);
