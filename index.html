@@ -20074,18 +20074,16 @@ html,body,#app{touch-action:manipulation}
     const app=document.getElementById('app');
     const pg=document.getElementById('page-chat');
     const chatActive=!!(app&&app.classList.contains('chat-mode')&&pg&&pg.classList.contains('active'));
-    // чат открывается (запросы ещё идут) или уже открыт — цвет темы известен сразу
-    if(chatActive||window.__inkloBarsChatId){
-      const c=THEME_BAR[(pg&&pg.dataset.inkloTheme)||'original']||DEFAULT_TOP;
-      if(chatActive)return {top:c,bottom:c};
-    }
-    if(app&&app.classList.contains('chat-mode')){ // чат поддержки
+    // Верхняя системная область следует цвету шапки; нижняя safe-area всегда белая.
+    if(chatActive || (app&&app.classList.contains('chat-mode'))){
       const page=document.querySelector('#app .page.active');
       const head=page&&page.querySelector('.chat-header');
-      const c=(head&&toHex(getComputedStyle(head).backgroundColor))||DEFAULT_TOP;
-      return {top:c,bottom:c};
+      const theme=(pg&&pg.dataset.inkloTheme)||'original';
+      const chatColor=chatActive ? (THEME_BAR[theme]||DEFAULT_TOP)
+        : ((head&&toHex(getComputedStyle(head).backgroundColor))||DEFAULT_TOP);
+      return {top:chatColor,bottom:'#ffffff'};
     }
-    return {top:DEFAULT_TOP,bottom:(app&&toHex(getComputedStyle(app).backgroundColor))||'#ffffff'};
+    return {top:DEFAULT_TOP,bottom:'#ffffff'};
   }
   function syncBars(){
     const {top,bottom}=computeBars();
@@ -20128,3 +20126,54 @@ html,body,#app{touch-action:manipulation}
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
 })();
 </script>
+
+<style id="inklo-ui-stabilization-v1">
+  :root { --ibar-bottom: #ffffff !important; }
+  @media (max-width:499px) {
+    body {
+      background:
+        linear-gradient(var(--ibar-top,#6c584c),var(--ibar-top,#6c584c)) top left/100% var(--ibar-ti,env(safe-area-inset-top,0px)) no-repeat,
+        linear-gradient(#fff,#fff) bottom left/100% max(env(safe-area-inset-bottom,0px),var(--tg-safe-area-inset-bottom,0px)) no-repeat,
+        var(--ibar-top,#6c584c) !important;
+    }
+  }
+  #app.chat-mode { background:#fff !important; transition:none !important; }
+  #app.chat-mode #main-content { background:transparent !important; }
+  #page-chat.active > .chat-header,
+  #page-support.active > .chat-header {
+    display:flex !important; flex:0 0 auto !important; min-height:72px;
+    align-items:center !important; opacity:1 !important; visibility:visible !important;
+    color:#fff !important; border-bottom-left-radius:16px !important;
+    border-bottom-right-radius:16px !important; overflow:visible; position:relative;
+    z-index:5; transition:none !important;
+    -webkit-backface-visibility:hidden; backface-visibility:hidden;
+  }
+  #page-chat.active > .chat-header { background:var(--ct-head,#6c584c) !important; }
+  #page-support.active > .chat-header { background:#6c584c !important; border-radius:0 0 16px 16px !important; }
+  #page-chat.active .chat-header-name, #page-chat.active .chat-header-status,
+  #page-support.active .chat-header-name, #page-support.active .chat-header-status {
+    color:#fff !important; opacity:1;
+  }
+  #page-chat.active .chat-header-avatar, #page-support.active .chat-header-avatar {
+    flex:0 0 52px; width:52px; height:52px; min-width:52px; min-height:52px;
+    border-radius:50% !important; overflow:hidden;
+  }
+  #page-support.active .chat-messages { flex:1 1 auto !important; min-height:0 !important; }
+  #page-support.active .chat-input-wrap {
+    flex:0 0 auto !important; background:#fff !important;
+    padding-bottom:max(10px,env(safe-area-inset-bottom,0px)) !important;
+  }
+</style>
+<script id="inklo-ui-stabilization-v1-js">
+(function(){
+  function syncInkloUiBars(){
+    document.documentElement.style.setProperty('--ibar-bottom','#ffffff');
+    if(window.inkloSyncBars) window.inkloSyncBars(true);
+    document.documentElement.style.setProperty('--ibar-bottom','#ffffff');
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',syncInkloUiBars,{once:true});
+  else syncInkloUiBars();
+  window.addEventListener('pageshow',syncInkloUiBars);
+})();
+</script>
+

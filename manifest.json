@@ -3,7 +3,7 @@
   "short_name": "Inklo",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#6c584c",
+  "background_color": "#ffffff",
   "theme_color": "#6c584c",
   "icons": [
     {
