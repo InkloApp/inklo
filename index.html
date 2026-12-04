@@ -19988,7 +19988,10 @@ html,body,#app{touch-action:manipulation}
 
         // Обработчик кнопки "Добавить"
         document.getElementById('inklo-install-btn').addEventListener('click', function() {
-          tg.addToHomeScreen();
+          tg.openLink('https://inkloapp.github.io/inklo/', {
+    external: true,
+    try_instant_view: false
+});
           // Прячем баннер после клика
           document.getElementById('inklo-install-banner').style.animation = 'slideUp 0.3s ease forwards';
           setTimeout(() => document.getElementById('inklo-install-banner').remove(), 300);
