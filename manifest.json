@@ -1,0 +1,20 @@
+{
+  "name": "Inklo",
+  "short_name": "Inklo",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#6c584c",
+  "theme_color": "#6c584c",
+  "icons": [
+    {
+      "src": "https://ilmdaesjbjjqbwrvwvne.supabase.co/storage/v1/object/public/logos/icon.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "https://ilmdaesjbjjqbwrvwvne.supabase.co/storage/v1/object/public/logos/icon.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
