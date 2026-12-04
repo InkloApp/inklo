@@ -13220,6 +13220,7 @@ console.log('Inklo patch v36 — applied ✓');
 
     /* 8. Register the companion Service Worker. The separate sw file must
        be deployed beside this HTML file for offline app-shell/data caching. */
+    /* Временно отключаем офлайн-режим, чтобы убрать ошибку 404
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       window.addEventListener('load', () => {
         navigator.serviceWorker.register('./inklo-sw.js').then(reg => {
@@ -13227,6 +13228,7 @@ console.log('Inklo patch v36 — applied ✓');
         }).catch(error => console.warn('Inklo offline cache unavailable:', error));
       }, { once: true });
     }
+*/
 
     console.log('Inklo patch v44 — applied ✓');
   } catch (error) {
