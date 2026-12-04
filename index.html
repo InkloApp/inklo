@@ -20096,7 +20096,7 @@ html,body,#app{touch-action:manipulation}
       const theme=(pg&&pg.dataset.inkloTheme)||'original';
       const chatColor=chatActive ? (THEME_BAR[theme]||DEFAULT_TOP)
         : ((head&&toHex(getComputedStyle(head).backgroundColor))||DEFAULT_TOP);
-      return {top:chatColor,bottom:'#ffffff'};
+      return {top:chatColor,bottom:chatActive?chatColor:'#f7f2ed'};
     }
     return {top:DEFAULT_TOP,bottom:'#ffffff'};
   }
