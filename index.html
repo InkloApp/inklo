@@ -115,8 +115,6 @@
   .divider { display:flex; align-items:center; margin:18px 0; }
   .divider-line { flex:1; height:1px; background:#f0ebe6; }
   .divider-text { margin:0 12px; color:#888; font-size:13px; }
-  .google-btn { display:flex; align-items:center; justify-content:center; border:1px solid #f0ebe6; border-radius:12px; padding:12px; background:#ffffff; cursor:pointer; width:100%; gap:10px; font-weight:600; color:#333; font-size:15px; }
-  .google-btn:hover { background:#fdfaf7; }
   .toggle-auth { text-align:center; margin-top:16px; color:#6c584c; font-weight:500; cursor:pointer; }
   .reg-check { display:flex; align-items:flex-start; gap:10px; margin:6px 0 8px; font-size:13px; color:#333; line-height:1.4; cursor:pointer; }
   .reg-check input[type="checkbox"] { margin-top:2px; width:16px; height:16px; flex-shrink:0; cursor:pointer; }
@@ -1297,7 +1295,7 @@ html.inklo-network-gate-v63 #scroll-top-btn{display:none!important;visibility:hi
       </div>
       <button class="btn" id="auth-submit">Войти</button>
       <div class="divider"><div class="divider-line"></div><div class="divider-text">или</div><div class="divider-line"></div></div>
-      <button class="google-btn" id="auth-google"><i class="fab fa-google" style="color:#EA4335;"></i> Продолжить с Google</button>
+      
       <div class="toggle-auth" id="auth-toggle">Нет аккаунта? Создать</div>
     </div>
   </div>
@@ -2580,10 +2578,10 @@ async function handleAuthSubmit() {
     }
   } catch (err) { errorEl.textContent = getRussianErrorMessage(err); errorEl.style.display = 'block'; registrationInProgress = false; }
 }
-async function handleGoogleAuth() { const errEl = document.getElementById('auth-error'); if (window.location.protocol === 'file:') { errEl.textContent = 'Вход через Google работает только при открытии через http:// (или в APK).'; errEl.style.display = 'block'; return; } try { const { error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.origin } }); if (error) { errEl.textContent = getRussianErrorMessage(error); errEl.style.display = 'block'; } } catch (e) { errEl.textContent = 'Ошибка: ' + (e?.message || 'проверьте подключение'); errEl.style.display = 'block'; } }
+
 document.getElementById('auth-submit').onclick = handleAuthSubmit;
 document.getElementById('auth-toggle').onclick = () => setAuthMode(isSignUp ? 'login' : 'signup');
-document.getElementById('auth-google').onclick = handleGoogleAuth;
+
 document.getElementById('auth-password').onkeydown = (e) => { if (e.key === 'Enter') handleAuthSubmit(); };
 document.getElementById('auth-password-confirm').onkeydown = (e) => { if (e.key === 'Enter') handleAuthSubmit(); };
 document.getElementById('toggle-pass-eye').onclick = function() { const inp = document.getElementById('auth-password'); const p = inp.type === 'password'; inp.type = p ? 'text' : 'password'; this.className = p ? 'fas fa-eye-slash toggle-eye' : 'fas fa-eye toggle-eye'; };
