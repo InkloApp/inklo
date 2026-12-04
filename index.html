@@ -2,6 +2,7 @@
 <html lang="ru" class="inklo-network-gate-v63">
 <head>
 <meta charset="UTF-8" />
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
 <link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -19908,4 +19909,174 @@ html,body,#app{touch-action:manipulation}
       }
     }
   });
+</script>
+
+<style id="inklo-v76-fixes">
+/* 1. Официальный пост: только логотип + «Inklo ОФИЦИАЛЬНО», без ссылки, по центру логотипа */
+.post-item .meta:has(.author-link[data-official="true"]),
+.detail-meta:has(.author-link[data-official="true"]){display:flex!important;align-items:center!important;flex-wrap:nowrap!important;gap:0!important;}
+.author-link[data-official="true"]{
+  text-decoration:none!important;cursor:default!important;pointer-events:none!important;
+  display:inline-flex!important;align-items:center!important;line-height:1!important;
+  font-weight:600!important;color:#6c584c!important;white-space:nowrap;
+}
+.author-link[data-official="true"] ~ .author-username{display:none!important;}
+.author-link[data-official="true"] ~ .inklo-official-label-v56{display:inline-flex!important;align-items:center;line-height:1;margin-left:6px!important;font-size:10px!important;font-weight:700!important;letter-spacing:.3px!important;color:#9a7a5e!important;}
+.post-item.inklo-official-card-v77 .report-action-btn,.post-item.inklo-official-card-v77 [data-action="report"]{display:none!important;}
+.post-item .meta:has(.author-link[data-official="true"]) .inklo-official-avatar-v56,
+.detail-meta:has(.author-link[data-official="true"]) .inklo-official-avatar-v56{
+  margin:0 8px 0 0!important;vertical-align:baseline!important;flex:0 0 28px;align-self:center!important;display:block;
+}
+.detail-meta:has(.author-link[data-official="true"]) .author-link[data-official="true"] + *{margin-left:0;}
+
+/* 4. Аватар в списке «Звёзды» в админке: фиксированный круг + cover (как в истории) */
+.inklo-stars-list-avatar-v61{
+  width:42px!important;height:42px!important;min-width:42px!important;min-height:42px!important;flex:0 0 42px!important;
+  aspect-ratio:1/1!important;position:relative!important;display:flex!important;align-items:center!important;justify-content:center!important;
+  overflow:hidden!important;border-radius:50%!important;box-sizing:border-box!important;
+}
+.inklo-stars-list-avatar-v61 img{
+  position:absolute!important;inset:0!important;width:100%!important;height:100%!important;
+  min-width:100%!important;min-height:100%!important;max-width:none!important;max-height:none!important;
+  object-fit:cover!important;object-position:center!important;border-radius:50%!important;
+}
+.inklo-stars-list-avatar-v61>span{width:100%;height:100%;display:flex;align-items:center;justify-content:center;}
+
+/* 3. Системные полосы (статус-бар сверху / жест-полоса снизу) */
+:root{--ibar-top:#6c584c;--ibar-bottom:#ffffff;
+  --ibar-ti:max(env(safe-area-inset-top,0px),var(--tg-safe-area-inset-top,0px));
+  --ibar-bi:max(env(safe-area-inset-bottom,0px),var(--tg-safe-area-inset-bottom,0px));}
+@media (max-width:499px){
+  body{background:
+    linear-gradient(var(--ibar-top),var(--ibar-top)) top left/100% var(--ibar-ti) no-repeat,
+    linear-gradient(var(--ibar-bottom),var(--ibar-bottom)) bottom left/100% var(--ibar-bi) no-repeat,
+    var(--ibar-top)!important;}
+}
+</style>
+<script id="inklo-v76-fixes-js">
+(function(){
+  'use strict';
+  /* ---------- 1. Официальные посты ---------- */
+  function fixOfficialNames(){
+    document.querySelectorAll('.author-link[data-official="true"]').forEach(el=>{
+      if(el.textContent!=='Inklo')el.textContent='Inklo';
+      if(el.hasAttribute('data-userid'))el.removeAttribute('data-userid');
+    });
+  }
+
+  /* ---------- 2. Удаление официальных постов только из админки ---------- */
+  const officialCache=new Map(); // id -> bool
+  function knownOfficial(id){
+    id=String(id);
+    if(officialCache.has(id))return officialCache.get(id);
+    try{const p=[...(allPosts||[]),...(adminFeedPosts||[])].find(x=>String(x.id)===id);if(p&&typeof p.is_official==='boolean'){officialCache.set(id,p.is_official);return p.is_official;}}catch(_){}
+    return undefined;
+  }
+  async function resolveOfficial(ids){
+    const need=ids.filter(id=>knownOfficial(id)===undefined);
+    if(need.length){
+      try{
+        const {data}=await supabase.from('posts').select('id,is_official').in('id',need);
+        need.forEach(id=>officialCache.set(String(id),false));
+        (data||[]).forEach(r=>officialCache.set(String(r.id),r.is_official===true));
+      }catch(_){}
+    }
+    return ids.filter(id=>knownOfficial(id)===true);
+  }
+  function inAdminArea(){try{return currentPage==='admin'||adminDetailReturnTo==='admin';}catch(_){return false;}}
+  let hideBusy=false;
+  async function hideOfficialDelete(){
+    if(hideBusy)return;hideBusy=true;
+    try{
+      const btns=[...document.querySelectorAll('.post-item [data-action="delete"]')].filter(b=>!b.closest('#admin-feed-list'));
+      const cards=[...document.querySelectorAll('.post-item[data-id]')];
+      const offCards=new Set((await resolveOfficial([...new Set(cards.map(c=>c.dataset.id))])).map(String));
+      cards.forEach(c=>c.classList.toggle('inklo-official-card-v77',offCards.has(String(c.dataset.id))));
+      const ids=[...new Set(btns.map(b=>b.dataset.id).filter(Boolean))];
+      if(ids.length){const off=new Set((await resolveOfficial(ids)).map(String));btns.forEach(b=>{if(off.has(String(b.dataset.id)))b.remove();});}
+      const db=document.getElementById('detail-delete-btn');
+      const rb=document.getElementById('detail-report-btn'),eb=document.getElementById('detail-edit-btn');
+      if(db||rb||eb){
+        const id=(typeof currentDetailPostId!=='undefined'&&currentDetailPostId)||window._inkloRenderedDetailPostId;
+        if(id&&(await resolveOfficial([String(id)])).length){
+          if(rb)rb.remove();
+          if(!inAdminArea()){if(db)db.remove();if(eb)eb.remove();}
+        }
+      }
+    }catch(_){}finally{hideBusy=false;}
+  }
+  try{
+    const baseDelete=deletePost;
+    deletePost=async function(postId,...rest){
+      if(!inAdminArea()){
+        const off=await resolveOfficial([String(postId)]);
+        if(off.length){showToast('Официальный пост можно удалить только в разделе «Администратор»','error',4000);return;}
+      }
+      return baseDelete.call(this,postId,...rest);
+    };
+  }catch(e){console.warn('v76 deletePost guard failed',e);}
+
+  /* ---------- 3. Цвет статус-бара и нижней полосы в цвет темы чата ---------- */
+  const BG_BOTTOM={original:'#f7f2ed',blush:'#ffffff',sage:'#ffffff',lavender:'#ffffff',night:'#1e2430'};
+  function toHex(c){
+    const m=String(c||'').match(/rgba?\(\s*(\d+)[ ,]+(\d+)[ ,]+(\d+)(?:[ ,/]+([\d.]+))?/);
+    if(!m||(m[4]!==undefined&&parseFloat(m[4])===0))return null;
+    return '#'+[m[1],m[2],m[3]].map(n=>(+n).toString(16).padStart(2,'0')).join('');
+  }
+  let lastTop='',lastBottom='';
+  function computeBars(){
+    const app=document.getElementById('app');
+    let top='#6c584c',bottom=null;
+    if(app&&app.classList.contains('chat-mode')){
+      const page=document.querySelector('#app .page.active');
+      const head=page&&page.querySelector('.chat-header');
+      top=(head&&toHex(getComputedStyle(head).backgroundColor))||top;
+      if(page&&page.id==='page-chat'){
+        const m=document.getElementById('chat-messages');
+        const custom=m&&m.style.backgroundImage&&m.style.backgroundImage!=='none';
+        bottom=custom?'#f7f2ed':(BG_BOTTOM[(m&&m.dataset.inkloBackground)||'original']||'#f7f2ed');
+      }else bottom='#f7f2ed';
+    }
+    if(!bottom)bottom=(app&&toHex(getComputedStyle(app).backgroundColor))||'#ffffff';
+    return {top,bottom};
+  }
+  function syncBars(){
+    const {top,bottom}=computeBars();
+    if(top===lastTop&&bottom===lastBottom)return;
+    lastTop=top;lastBottom=bottom;
+    const root=document.documentElement;
+    root.style.setProperty('--ibar-top',top);root.style.setProperty('--ibar-bottom',bottom);
+    let meta=document.querySelector('meta[name="theme-color"]');
+    if(!meta){meta=document.createElement('meta');meta.name='theme-color';document.head.appendChild(meta);}
+    meta.content=top;
+    try{
+      const tg=window.Telegram&&window.Telegram.WebApp;
+      if(tg){
+        // всё одним проходом, чтобы верх, низ и фон менялись разом
+        if(tg.isVersionAtLeast&&tg.isVersionAtLeast('6.1')){tg.setHeaderColor(top);tg.setBackgroundColor(bottom);}
+        if(tg.isVersionAtLeast&&tg.isVersionAtLeast('7.10')&&tg.setBottomBarColor)tg.setBottomBarColor(bottom);
+      }
+    }catch(_){}
+  }
+
+  /* ---------- общий наблюдатель ---------- */
+  let raf=0;
+  function schedule(){
+    if(raf)return;
+    raf=requestAnimationFrame(()=>{raf=0;fixOfficialNames();syncBars();hideOfficialDelete();});
+  }
+  function start(){
+    schedule();
+    new MutationObserver(schedule).observe(document.body,{childList:true,subtree:true});
+    const app=document.getElementById('app');
+    if(app)new MutationObserver(schedule).observe(app,{attributes:true,subtree:true,attributeFilter:['class','data-inklo-theme','data-inklo-background']});
+    const m=document.getElementById('chat-messages');
+    if(m)new MutationObserver(schedule).observe(m,{attributes:true,attributeFilter:['style','class','data-inklo-background']});
+    window.addEventListener('pageshow',schedule);
+    if(window.Telegram&&Telegram.WebApp&&Telegram.WebApp.onEvent){
+      ['fullscreenChanged','safeAreaChanged','contentSafeAreaChanged','viewportChanged'].forEach(ev=>{try{Telegram.WebApp.onEvent(ev,()=>{lastTop=lastBottom='';schedule();});}catch(_){}});
+    }
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
+})();
 </script>
