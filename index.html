@@ -381,12 +381,24 @@
   .message-bubble .msg-reply-name { font-weight: 700; color: #5C4033; margin-bottom: 2px; }
   .message-bubble.out .msg-reply-name { color: #fff; }
   .message-bubble .msg-reply-text { opacity: 0.85; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .chat-reply-preview { padding: 8px 12px; background: #f7f2ed; border-left: 3px solid #8B6F47; display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
-  .chat-reply-preview .chat-reply-info { flex: 1; min-width: 0; }
-  .chat-reply-preview .chat-reply-name { font-weight: 700; color: #5C4033; font-size: 12px; margin-bottom: 2px; }
-  .chat-reply-preview .chat-reply-text { color: #666; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .chat-reply-preview button { background: none; border: none; color: #c0392b; font-size: 18px; cursor: pointer; flex-shrink: 0; padding: 4px 8px; }
-  .chat-search-bar { display:none; padding:8px 10px; background:#f0ebe6; border-bottom:1px solid #e0d8d0; flex-shrink:0; gap:4px; align-items:center; }
+ .chat-reply-preview { 
+  padding: 8px 12px; 
+  background: #f7f2ed; 
+  border-left: 3px solid #8B6F47; 
+  display: flex; 
+  align-items: center; 
+  gap: 10px; 
+  flex-shrink: 0; 
+  position: relative !important; 
+  z-index: 99 !important;
+  width: 100%;
+  box-sizing: border-box;
+}
+.chat-reply-preview .chat-reply-info { flex: 1; min-width: 0; }
+.chat-reply-preview .chat-reply-name { font-weight: 700; color: #5C4033; font-size: 12px; margin-bottom: 2px; }
+.chat-reply-preview .chat-reply-text { color: #666; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-reply-preview button { background: none; border: none; color: #c0392b; font-size: 18px; cursor: pointer; flex-shrink: 0; padding: 4px 8px; }
+ .chat-search-bar { display:none; padding:8px 10px; background:#f0ebe6; border-bottom:1px solid #e0d8d0; flex-shrink:0; gap:4px; align-items:center; }
   .chat-search-bar.open { display:flex; }
   .chat-search-bar input { flex:1; min-width:0; padding:8px 12px; border:1px solid #f0ebe6; border-radius:20px; font-size:14px; background:#fff; outline:none; }
   .chat-search-bar button { background:none; border:none; color:#8B6F47; font-size:16px; cursor:pointer; padding:6px 8px; border-radius:6px; flex-shrink:0; }
@@ -20176,4 +20188,105 @@ html,body,#app{touch-action:manipulation}
   window.addEventListener('pageshow',syncInkloUiBars);
 })();
 </script>
+<script>
+  document.addEventListener('DOMContentLoaded', function() {
+    // Проверяем, открыто ли приложение именно внутри Telegram
+    if (window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initData) {
+      
+      // Проверяем, не запущено ли оно уже как установленное приложение (PWA)
+      const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
+      
+      if (!isStandalone) {
+        // Прячем основное приложение
+        const appElement = document.getElementById('app');
+        if (appElement) appElement.style.display = 'none';
+        
+        // Создаем красивый экран установки
+        const installScreen = document.createElement('div');
+        installScreen.style.cssText = `
+          position: fixed; inset: 0; z-index: 999999; 
+          background: #6c584c; display: flex; flex-direction: column; 
+          align-items: center; justify-content: center; padding: 30px; text-align: center;
+          font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        `;
+        
+        installScreen.innerHTML = `
+          <img src="https://ilmdaesjbjjqbwrvwvne.supabase.co/storage/v1/object/public/logos/1v.png" style="width: 120px; height: 120px; border-radius: 28px; box-shadow: 0 10px 30px rgba(0,0,0,0.3); margin-bottom: 24px;">
+          <h1 style="color: #fff; margin: 0 0 10px; font-size: 28px; font-weight: 800;">Inklo</h1>
+          <p style="color: rgba(255,255,255,0.8); margin: 0 0 40px; font-size: 16px; line-height: 1.5; max-width: 300px;">Установите приложение на рабочий стол, чтобы читать и общаться без ограничений</p>
+          
+          <button id="inklo-pwa-install-btn" style="background: #fff; color: #6c584c; border: none; border-radius: 16px; padding: 16px 32px; font-size: 16px; font-weight: 800; cursor: pointer; width: 100%; max-width: 300px; box-shadow: 0 8px 20px rgba(0,0,0,0.2); display: flex; align-items: center; justify-content: center; gap: 10px;">
+            <i class="fas fa-download"></i> Установить
+          </button>
+          
+          <button id="inklo-pwa-skip-btn" style="background: transparent; color: rgba(255,255,255,0.5); border: none; margin-top: 20px; font-size: 14px; cursor: pointer; text-decoration: underline;">
+            Продолжить в Telegram
+          </button>
+        `;
+        
+        document.body.appendChild(installScreen);
 
+        // Кнопка "Установить"
+        document.getElementById('inklo-pwa-install-btn').addEventListener('click', function() {
+          if (window.Telegram.WebApp.isVersionAtLeast('8.0')) {
+            window.Telegram.WebApp.addToHomeScreen();
+          } else {
+            alert('Пожалуйста, обновите Telegram, чтобы установить приложение.');
+          }
+        });
+
+        // Кнопка "Продолжить в Telegram" (если человек не хочет ставить)
+        document.getElementById('inklo-pwa-skip-btn').addEventListener('click', function() {
+          installScreen.remove(); // Убираем экран
+          if (appElement) appElement.style.display = 'flex'; // Возвращаем приложение
+        });
+      }
+    }
+  });
+</script>
+<style>
+/* 3. Фикс для чата поддержки (убираем коричневый блок и возвращаем закругления) */
+#page-support { background: #f7f2ed !important; overflow: hidden !important; }
+#page-support .chat-header { border-bottom-left-radius: 16px !important; border-bottom-right-radius: 16px !important; position: relative !important; z-index: 10 !important; }
+body:has(#page-support.active) { background: #f7f2ed !important; }
+</style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const colors = {
+      'inklo-ct-rose': '#8e4b5c', 'inklo-ct-sage': '#4f6f58',
+      'inklo-ct-lavender': '#6a5b93', 'inklo-ct-night': '#1f2636', 'default': '#6c584c'
+    };
+    const pageChat = document.getElementById('page-chat');
+    if (!pageChat) return;
+
+    // 1. Меняем цвет нижней панели (даже на GitHub) и панелей в ТГ
+    function updateSystemColor() {
+      let currentColor = colors['default'];
+      for (const [cls, color] of Object.entries(colors)) {
+        if (cls !== 'default' && pageChat.classList.contains(cls)) { currentColor = color; break; }
+      }
+      
+      let meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.setAttribute('content', currentColor);
+      
+      // Красим body (это меняет цвет нижней панели на Android)
+      document.body.style.backgroundColor = currentColor;
+
+      if (window.Telegram && window.Telegram.WebApp) {
+        window.Telegram.WebApp.setHeaderColor(currentColor);
+        if (window.Telegram.WebApp.setBottomBarColor) {
+          window.Telegram.WebApp.setBottomBarColor(currentColor);
+        }
+      }
+    }
+
+    // 2. Следим за сменой темы (чтобы не было задержки)
+    const observer = new MutationObserver(updateSystemColor);
+    observer.observe(pageChat, { attributes: true, attributeFilter: ['class'] });
+    updateSystemColor();
+    
+    // Принудительно применяем цвет сразу при загрузке (если тема уже сохранена)
+    setTimeout(updateSystemColor, 100);
+});
+</script>
