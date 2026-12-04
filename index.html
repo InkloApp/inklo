@@ -20268,7 +20268,7 @@ html,body,#app{touch-action:manipulation}
   display:flex!important;flex:0 0 auto!important;min-height:72px;align-items:center!important;
   opacity:1!important;visibility:visible!important;color:#fff!important;
   border-radius:0 0 16px 16px!important;overflow:visible;position:relative!important;z-index:10!important;
-  transition:none!important;-webkit-backface-visibility:hidden;backface-visibility:hidden;
+  transition:none!important;
 }
 #app #page-chat.active > .chat-header{background:var(--ct-head,#6c584c)!important;}
 #app #page-chat.active .chat-header-name,#app #page-chat.active .chat-header-status,
@@ -20294,6 +20294,11 @@ html,body,#app{touch-action:manipulation}
 body:has(#app.inklo-kbd-v53) #inklo-bottom-strip{display:none;}
 @media (min-width:500px){#inklo-bottom-strip{display:none;}}
 
+/* Без появления страницы чата через прозрачность — это и давало белые вспышки */
+#app #page-chat.active,#app #page-support.active{animation:none!important;opacity:1!important;transform:none!important;transition:none!important;}
+/* Строка ввода скрыта (проверка доступа / блокировка): inline display:none не должен перебиваться */
+#app.chat-mode #page-chat .chat-input-wrap[style*="display: none"],
+#app.chat-mode #page-chat .chat-input-wrap[style*="display:none"]{display:none!important;}
 /* 4. Плашка ответа / вложений — внутри плавающей строки ввода, над капсулой */
 #app.chat-mode #page-chat .chat-input-wrap .inklo-composer-previews{pointer-events:none;position:relative;z-index:2;}
 #app.chat-mode #page-chat .chat-input-wrap .chat-reply-preview,
