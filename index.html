@@ -10,6 +10,7 @@
 <link rel="apple-touch-icon" href="https://ilmdaesjbjjqbwrvwvne.supabase.co/storage/v1/object/public/logos/icon.png">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content" />
 <meta name="theme-color" content="#6c584c">
+<meta name="inklo-build" content="v81-20261205">
 <title>Inklo</title>
 <script id="inklo-v80-ios-insets">
 (function(){
@@ -19630,6 +19631,57 @@ console.log('Inklo patch v36 — applied ✓');
       if(Date.now()-last>30000){last=Date.now();try{window.__inkloPrefetchBlocksV79&&window.__inkloPrefetchBlocksV79();}catch(_){}}
       return r;};
   }catch(_){}
+})();
+</script>
+
+<script id="inklo-v81-diag-js">
+(function(){
+  'use strict';
+  var BUILD=(document.querySelector('meta[name="inklo-build"]')||{}).content||'?';
+  /* 1. Устаревшая копия на экране «Домой»: один раз за сессию сверяем версию с сервером */
+  try{
+    var tg=window.Telegram&&window.Telegram.WebApp;
+    if(!(tg&&tg.initData)&&/^https?:/.test(location.protocol)&&!sessionStorage.getItem('inkloBuildCheckV81')){
+      sessionStorage.setItem('inkloBuildCheckV81','1');
+      fetch(location.pathname+'?cb='+Date.now(),{cache:'no-store'}).then(function(r){return r.text();}).then(function(h){
+        var m=h.match(/name="inklo-build" content="([^"]+)"/);
+        if(m&&m[1]!==BUILD) location.replace(location.pathname+'?b='+encodeURIComponent(m[1]));
+      }).catch(function(){});
+    }
+  }catch(_){}
+  /* 2. Диагностика: удерживать логотип в шапке ~1,5 секунды */
+  function box(unit){var d=document.createElement('div');d.style.cssText='position:fixed;left:-9999px;top:0;width:1px;visibility:hidden;height:'+unit;document.documentElement.appendChild(d);var h=d.getBoundingClientRect().height;d.remove();return Math.round(h);}
+  function env(){var d=document.createElement('div');d.style.cssText='position:fixed;left:-9999px;top:0;visibility:hidden;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px) 0;';document.documentElement.appendChild(d);var c=getComputedStyle(d);var r=[parseFloat(c.paddingTop)||0,parseFloat(c.paddingBottom)||0];d.remove();return r;}
+  function show(){
+    try{
+      var vv=window.visualViewport,app=document.getElementById('app'),r=app?app.getBoundingClientRect():{top:0,bottom:0,height:0},e=env();
+      var cs=getComputedStyle(document.documentElement);
+      var lines=[
+        'Inklo '+BUILD,
+        'standalone: '+(window.navigator.standalone===true)+' / display-mode: '+(window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches),
+        'window: '+innerWidth+'x'+innerHeight+'  screen: '+screen.width+'x'+screen.height,
+        'visualViewport: '+(vv?Math.round(vv.width)+'x'+Math.round(vv.height)+' top '+Math.round(vv.offsetTop):'-'),
+        'vh '+box('100vh')+'  svh '+box('100svh')+'  lvh '+box('100lvh')+'  dvh '+box('100dvh'),
+        'safe-area top/bottom: '+e[0]+' / '+e[1],
+        '--ibar-ti: '+cs.getPropertyValue('--ibar-ti').trim()+'  --ibar-bi: '+cs.getPropertyValue('--ibar-bi').trim(),
+        '#app: top '+Math.round(r.top)+'  bottom '+Math.round(r.bottom)+'  h '+Math.round(r.height),
+        'inline app style: '+(app?(app.getAttribute('style')||'-'):'-'),
+        (navigator.userAgent||'').replace(/Mozilla\/5.0 /,'').slice(0,90)
+      ];
+      var o=document.getElementById('inklo-diag-v81');if(o)o.remove();
+      o=document.createElement('div');o.id='inklo-diag-v81';
+      o.style.cssText='position:fixed;left:10px;right:10px;top:70px;z-index:2147483647;background:#fff;color:#222;border:2px solid #6c584c;border-radius:12px;padding:12px;font:12px/1.45 monospace;white-space:pre-wrap;word-break:break-all;box-shadow:0 8px 30px rgba(0,0,0,.35)';
+      o.textContent=lines.join('\n')+'\n\n(нажмите, чтобы закрыть)';
+      o.addEventListener('click',function(){o.remove();});
+      document.body.appendChild(o);
+    }catch(err){alert('diag error: '+err);}
+  }
+  var timer=null;
+  function start(ev){var el=ev.target&&ev.target.closest&&ev.target.closest('#header .logo');if(!el)return;clearTimeout(timer);timer=setTimeout(show,1500);}
+  function stop(){clearTimeout(timer);}
+  document.addEventListener('touchstart',start,{passive:true});
+  document.addEventListener('mousedown',start);
+  ['touchend','touchmove','touchcancel','mouseup','mouseleave'].forEach(function(n){document.addEventListener(n,stop,{passive:true});});
 })();
 </script>
 </body>
