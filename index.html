@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="https://ilmdaesjbjjqbwrvwvne.supabase.co/storage/v1/object/public/logos/icon.png">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content" />
 <meta name="theme-color" content="#6c584c">
-<meta name="inklo-build" content="v81-20261205">
+<meta name="inklo-build" content="v82-20261205">
 <title>Inklo</title>
 <script id="inklo-v80-ios-insets">
 (function(){
@@ -19672,12 +19672,22 @@ console.log('Inklo patch v36 — applied ✓');
       o=document.createElement('div');o.id='inklo-diag-v81';
       o.style.cssText='position:fixed;left:10px;right:10px;top:70px;z-index:2147483647;background:#fff;color:#222;border:2px solid #6c584c;border-radius:12px;padding:12px;font:12px/1.45 monospace;white-space:pre-wrap;word-break:break-all;box-shadow:0 8px 30px rgba(0,0,0,.35)';
       o.textContent=lines.join('\n')+'\n\n(нажмите, чтобы закрыть)';
-      o.addEventListener('click',function(){o.remove();});
+      var bars=document.getElementById('inklo-diag-bars-v81');if(bars)bars.remove();
+      bars=document.createElement('div');bars.id='inklo-diag-bars-v81';
+      function bar(top,color){var b=document.createElement('div');b.style.cssText='position:fixed;left:0;right:0;height:10px;pointer-events:none;z-index:2147483646;top:'+top+';background:'+color;bars.appendChild(b);}
+      bar('calc(100dvh - 10px)','#0066ff');      /* синяя  = dvh */
+      bar('calc(100lvh - 10px)','#00b050');      /* зелёная = lvh */
+      bar('calc(100vh - 10px)','#ff8c00');       /* оранжевая = vh */
+      bar((screen.height-10)+'px','#ff00ff');    /* розовая = высота экрана */
+      bar((innerHeight-10)+'px','#e00000');      /* красная = innerHeight */
+      document.body.appendChild(bars);
+      o.textContent+='\nЛинии у низа: красная=innerHeight, синяя=dvh, зелёная=lvh, оранжевая=vh, розовая=экран. Какие из них видны?';
+      o.addEventListener('click',function(){o.remove();bars.remove();});
       document.body.appendChild(o);
     }catch(err){alert('diag error: '+err);}
   }
   var timer=null;
-  function start(ev){var el=ev.target&&ev.target.closest&&ev.target.closest('#header .logo');if(!el)return;clearTimeout(timer);timer=setTimeout(show,1500);}
+  function start(ev){var el=ev.target&&ev.target.closest&&ev.target.closest('#header');if(!el)return;clearTimeout(timer);timer=setTimeout(show,1200);}
   function stop(){clearTimeout(timer);}
   document.addEventListener('touchstart',start,{passive:true});
   document.addEventListener('mousedown',start);
