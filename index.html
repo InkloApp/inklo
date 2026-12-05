@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="https://ilmdaesjbjjqbwrvwvne.supabase.co/storage/v1/object/public/logos/icon.png">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content" />
 <meta name="theme-color" content="#6c584c">
-<meta name="inklo-build" content="v82-20261205">
+<meta name="inklo-build" content="v83-20261205">
 <title>Inklo</title>
 <script id="inklo-v80-ios-insets">
 (function(){
@@ -19686,12 +19686,57 @@ console.log('Inklo patch v36 — applied ✓');
       document.body.appendChild(o);
     }catch(err){alert('diag error: '+err);}
   }
+  window.inkloShowDiagV81=show;
   var timer=null;
   function start(ev){var el=ev.target&&ev.target.closest&&ev.target.closest('#header');if(!el)return;clearTimeout(timer);timer=setTimeout(show,1200);}
   function stop(){clearTimeout(timer);}
   document.addEventListener('touchstart',start,{passive:true});
   document.addEventListener('mousedown',start);
   ['touchend','touchmove','touchcancel','mouseup','mouseleave'].forEach(function(n){document.addEventListener(n,stop,{passive:true});});
+})();
+</script>
+
+<script id="inklo-v83-launch-kick">
+(function(){
+  'use strict';
+  /* iOS (экран «Домой») на запуске считает область страницы неверно и исправляется только после касания/клавиатуры.
+     Принудительно пересчитываем: сброс прокрутки + «встряска» viewport + событие resize. */
+  var ua=navigator.userAgent||'';
+  var ios=/iPhone|iPad|iPod/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  if(!ios) return;
+  var tg=window.Telegram&&window.Telegram.WebApp;
+  if(tg&&tg.initData) return;
+  var busy=false;
+  function kick(){
+    if(busy) return; busy=true;
+    try{
+      window.scrollTo(0,0);document.documentElement.scrollTop=0;document.body.scrollTop=0;
+      var m=document.querySelector('meta[name="viewport"]');
+      if(m){
+        var orig=m.getAttribute('content');
+        m.setAttribute('content',orig+', minimum-scale=1.0');
+        setTimeout(function(){try{m.setAttribute('content',orig);}catch(_){}
+          try{window.dispatchEvent(new Event('resize'));}catch(_){}
+          try{window.scrollTo(0,0);}catch(_){}
+          busy=false;},60);
+      }else{try{window.dispatchEvent(new Event('resize'));}catch(_){}busy=false;}
+    }catch(_){busy=false;}
+  }
+  window.inkloKickViewport=kick;
+  [0,150,500,1200,2500].forEach(function(ms){setTimeout(kick,ms);});
+  window.addEventListener('load',function(){setTimeout(kick,50);});
+  window.addEventListener('pageshow',function(){setTimeout(kick,50);});
+  document.addEventListener('visibilitychange',function(){if(!document.hidden)setTimeout(kick,80);});
+  window.addEventListener('focus',function(){setTimeout(kick,80);});
+  var first=function(){document.removeEventListener('touchstart',first,true);setTimeout(kick,30);};
+  document.addEventListener('touchstart',first,true);
+  /* диагностика: 5 быстрых касаний по шапке (долгое нажатие на iOS вызывает выделение) */
+  var taps=[];
+  document.addEventListener('touchend',function(e){
+    var h=e.target&&e.target.closest&&e.target.closest('#header');if(!h)return;
+    var now=Date.now();taps=taps.filter(function(x){return now-x<2500;});taps.push(now);
+    if(taps.length>=5){taps=[];try{window.inkloShowDiagV81&&window.inkloShowDiagV81();}catch(_){}}
+  },{passive:true});
 })();
 </script>
 </body>
@@ -20564,6 +20609,10 @@ html,body,#app{touch-action:manipulation}
   });
 </script>
 
+<style id="inklo-v83-header-nosel">
+#header,#header *{-webkit-touch-callout:none!important;-webkit-user-select:none!important;user-select:none!important;}
+#header .logo img{-webkit-user-drag:none;pointer-events:none;}
+</style>
 <style id="inklo-final-fix-v1">
 /* ===== Inklo final fix v1 — последний слой, единственный источник правды для полос и чата ===== */
 
