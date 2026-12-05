@@ -11,6 +11,33 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content" />
 <meta name="theme-color" content="#6c584c">
 <title>Inklo</title>
+<script id="inklo-v80-ios-insets">
+(function(){
+  try{
+    var ua=navigator.userAgent||'';
+    var ios=/iPhone|iPad|iPod/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+    var standalone=window.navigator.standalone===true||(window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches);
+    if(!ios||!standalone) return;
+    function probe(){
+      var d=document.createElement('div');
+      d.style.cssText='position:fixed;left:-9999px;top:0;visibility:hidden;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);';
+      document.documentElement.appendChild(d);
+      var cs=getComputedStyle(d);var r={t:parseFloat(cs.paddingTop)||0,b:parseFloat(cs.paddingBottom)||0};
+      d.remove();return r;
+    }
+    function apply(){
+      var root=document.documentElement,p=probe();
+      var ratio=Math.max(screen.width,screen.height)/Math.min(screen.width,screen.height);
+      var portrait=window.innerHeight>window.innerWidth;
+      if(portrait&&ratio>2&&p.t===0) root.style.setProperty('--ibar-ti','47px'); else root.style.removeProperty('--ibar-ti');
+      if(portrait&&ratio>2&&p.b===0) root.style.setProperty('--ibar-bi','34px'); else root.style.removeProperty('--ibar-bi');
+    }
+    apply();
+    window.addEventListener('orientationchange',function(){setTimeout(apply,300);});
+    window.addEventListener('pageshow',apply);
+  }catch(e){}
+})();
+</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.39.7/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css" />
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
@@ -52,7 +79,7 @@
   body { background:#6c584c; display:flex; justify-content:center; align-items:center; }
   #app { width:100%; max-width:480px; height:100vh; height:100dvh; max-height:900px; background:#ffffff; position:relative; overflow:hidden; display:flex; flex-direction:column; box-shadow:0 0 30px rgba(0,0,0,0.15); }
   @media (min-width:500px){ #app { border-radius:28px; height:90vh; height:90dvh; } }
-  @media (max-width:499px) { #app { position: fixed; top: 0; left: 0; right: 0; bottom: 0; height: auto; max-width: none; border-radius: 0; max-height: none; } }
+  @media (max-width:499px) { #app { position: fixed; top: var(--ibar-ti, env(safe-area-inset-top, 0px)); left: 0; right: 0; bottom: 0; height: auto; max-width: none; border-radius: 0; max-height: none; } }
   #header { background:#6c584c; padding:16px 16px 12px; display:flex; align-items:center; justify-content:space-between; border-bottom-left-radius:20px; border-bottom-right-radius:20px; flex-shrink:0; z-index:20; }
   #header .logo { height:28px; cursor:pointer; }
   #header .logo img { height:100%; object-fit:contain; }
@@ -12623,7 +12650,7 @@ console.log('Inklo patch v36 — applied ✓');
       #inklo-attachment-sheet-v43.minimized .v43-sheet-panel { transform:translateY(calc(100% - 48px)); }
       #inklo-attachment-sheet-v43.open { display:block; }
       #inklo-attachment-sheet-v43 .v43-sheet-backdrop { position:absolute; inset:0; background:rgba(20,16,12,.48); }
-      #inklo-attachment-sheet-v43 .v43-sheet-panel { position:absolute; left:0; right:0; bottom:0; padding:12px 18px calc(18px + env(safe-area-inset-bottom)); background:var(--modal-bg,#fff); color:var(--text-color,#302820); border-radius:20px 20px 0 0; box-shadow:0 -8px 35px rgba(0,0,0,.18); animation:v43SheetUp .2s ease-out; }
+      #inklo-attachment-sheet-v43 .v43-sheet-panel { position:absolute; left:0; right:0; bottom:0; padding:12px 18px calc(18px + var(--ibar-bi, env(safe-area-inset-bottom, 0px))); background:var(--modal-bg,#fff); color:var(--text-color,#302820); border-radius:20px 20px 0 0; box-shadow:0 -8px 35px rgba(0,0,0,.18); animation:v43SheetUp .2s ease-out; }
       #inklo-attachment-sheet-v43 .v43-sheet-handle { width:42px; height:4px; border-radius:5px; background:#c9c2ba; margin:0 auto 14px; }
       #inklo-attachment-sheet-v43 .v43-sheet-title { font-size:16px; font-weight:700; margin-bottom:14px; }
       #inklo-attachment-sheet-v43 .v43-sheet-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; }
@@ -14676,7 +14703,7 @@ console.log('Inklo patch v36 — applied ✓');
     chatListPollBusy = true;
     try { await loadChats(); } catch (error) { console.warn('Chat-list fallback refresh failed:', error); }
     finally { chatListPollBusy = false; }
-  }, 6000);
+  }, 12000);
 
   console.log('Inklo patch v52 — applied');
 })();
@@ -14700,7 +14727,7 @@ console.log('Inklo patch v36 — applied ✓');
       unreadRefreshBusy = false;
     }
   };
-  setInterval(refreshUnreadEverywhere, 5000);
+  setInterval(refreshUnreadEverywhere, 15000);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') void refreshUnreadEverywhere();
   });
@@ -15483,6 +15510,22 @@ console.log('Inklo patch v36 — applied ✓');
     return state;
   }
 
+  window.__inkloPrefetchBlocksV79 = async function () {
+    if (!currentUser?.id) return;
+    try {
+      const me = String(currentUser.id);
+      const { data, error } = await supabase.from('user_blocks').select('blocker_id, blocked_id')
+        .or(`blocker_id.eq.${me},blocked_id.eq.${me}`).limit(1000);
+      if (error || !data) return;
+      const partners = new Set((Array.isArray(allChats) ? allChats : []).map(getPartnerId).filter(Boolean));
+      data.forEach(r => partners.add(String(r.blocker_id) === me ? String(r.blocked_id) : String(r.blocker_id)));
+      partners.forEach(pid => stateCache.set(blockCacheKey(pid), {
+        iBlocked: data.some(r => String(r.blocker_id) === me && String(r.blocked_id) === pid),
+        blockedMe: data.some(r => String(r.blocked_id) === me && String(r.blocker_id) === pid)
+      }));
+    } catch (_) {}
+  };
+
   function ensureBlockStateElement() {
     const inputWrap = document.querySelector('#page-chat .chat-input-wrap');
     if (!inputWrap) return null;
@@ -15502,7 +15545,7 @@ console.log('Inklo patch v36 — applied ✓');
         'position:absolute',
         'left:10px',
         'right:10px',
-        'bottom:calc(10px + env(safe-area-inset-bottom,0px))',
+        'bottom:calc(10px + var(--ibar-bi, env(safe-area-inset-bottom, 0px)))',
         'z-index:47',
         'box-sizing:border-box',
         'width:auto',
@@ -17160,7 +17203,7 @@ console.log('Inklo patch v36 — applied ✓');
   }
   let annotationSyncQueued = false;
   function queueAnnotationSync() { if (annotationSyncQueued) return; annotationSyncQueued=true; requestAnimationFrame(()=>{annotationSyncQueued=false; syncAnnotationRoot(document);}); }
-  const annotationObserver = new MutationObserver(queueAnnotationSync);
+  const annotationObserver = new MutationObserver(function(muts){if(!(muts.every(function(m){var e=m.target&&(m.target.nodeType===1?m.target:m.target.parentElement);return !!(e&&e.closest&&e.closest('#page-chat,#page-support,#chat-messages'));})))queueAnnotationSync();});
   annotationObserver.observe(document.body,{childList:true,subtree:true});
   window.addEventListener('resize',queueAnnotationSync);
   queueAnnotationSync();
@@ -17691,9 +17734,9 @@ console.log('Inklo patch v36 — applied ✓');
 
 <style id="inklo-v52-style">
 /* ===== Inklo v52: floating tab bar, keyboard-safe layout, badge/rating spacing ===== */
-:root{--inklo-nav-space:calc(92px + env(safe-area-inset-bottom,0px));}
+:root{--inklo-nav-space:calc(92px + var(--ibar-bi, env(safe-area-inset-bottom, 0px)));}
 #bottom-nav{
-  left:12px; right:12px; bottom:calc(10px + env(safe-area-inset-bottom,0px));
+  left:12px; right:12px; bottom:calc(10px + var(--ibar-bi, env(safe-area-inset-bottom, 0px)));
   height:64px; padding:6px; gap:2px; align-items:stretch; justify-content:space-between;
   border:1px solid rgba(108,88,76,.10); border-radius:26px;
   background:rgba(255,255,255,.90);
@@ -17712,7 +17755,7 @@ console.log('Inklo patch v36 — applied ✓');
 @media (max-width:360px){ #bottom-nav .tab{font-size:9.5px;} #bottom-nav .tab i{font-size:18px;} }
 #main-content{padding-bottom:var(--inklo-nav-space);}
 #main-content:has(#admin-chat-messages){padding-bottom:var(--inklo-nav-space)!important;}
-.scroll-top-btn{bottom:calc(164px + env(safe-area-inset-bottom,0px));}
+.scroll-top-btn{bottom:calc(164px + var(--ibar-bi, env(safe-area-inset-bottom, 0px)));}
 /* Keyboard open: tab bar must never ride above the keyboard and cover inputs. */
 #app.inklo-kbd-v52 #bottom-nav,
 #app.inklo-kbd-v52 .scroll-top-btn{display:none!important;}
@@ -17848,7 +17891,7 @@ console.log('Inklo patch v36 — applied ✓');
 
 <style id="inklo-v53-style">
 /* v53 — floating chat bar */
-.chat-input-wrap{background:transparent!important;padding:0 10px calc(10px + env(safe-area-inset-bottom,0px))!important;}
+.chat-input-wrap{background:transparent!important;padding:0 10px calc(10px + var(--ibar-bi, env(safe-area-inset-bottom, 0px)))!important;}
 .chat-input-wrap .chat-input-row{margin:0!important;padding:6px 8px!important;background:#fff!important;border:1px solid rgba(108,88,76,.14)!important;border-radius:30px!important;box-shadow:0 8px 26px rgba(60,40,25,.20),0 1px 4px rgba(60,40,25,.10)!important;align-items:flex-end!important;}
 .chat-input-wrap .chat-input-row textarea{border:none!important;background:transparent!important;padding:10px 8px!important;}
 .chat-input-wrap .chat-input-row textarea:focus{border:none!important;}
@@ -18127,7 +18170,7 @@ console.log('Inklo patch v36 — applied ✓');
 
 <style id="inklo-v55-targeted-fixes">
   /* Строка ввода остаётся отдельной округлой панелью; фон за ней прозрачен. */
-  #page-chat .chat-input-wrap { background:transparent!important; border:0!important; box-shadow:none!important; padding:0 10px calc(10px + env(safe-area-inset-bottom,0px))!important; }
+  #page-chat .chat-input-wrap { background:transparent!important; border:0!important; box-shadow:none!important; padding:0 10px calc(10px + var(--ibar-bi, env(safe-area-inset-bottom, 0px)))!important; }
   #page-chat .chat-input-wrap .chat-input-row { display:flex!important; align-items:center!important; gap:5px!important; margin:0!important; padding:6px 8px!important; min-height:56px; background:#fff!important; border:1px solid rgba(108,88,76,.14)!important; border-radius:30px!important; box-shadow:0 8px 26px rgba(60,40,25,.16),0 1px 4px rgba(60,40,25,.08)!important; }
   #page-chat .chat-input-wrap .chat-input-row textarea { min-width:0; flex:1 1 auto!important; background:transparent!important; border:0!important; border-radius:20px!important; padding:10px 8px!important; }
   #page-chat .chat-input-wrap .chat-input-row textarea:focus { border:0!important; }
@@ -18138,10 +18181,10 @@ console.log('Inklo patch v36 — applied ✓');
   #inklo-voice-timer-v55:not(.active) { display:none!important; }
   #chat-mic-btn.recording { flex:0 0 42px!important; width:42px!important; min-width:42px!important; height:42px!important; padding:0!important; border-radius:50%!important; display:inline-flex!important; align-items:center!important; justify-content:center!important; }
   /* Возвращаем плавающую панель вкладок в чатах; страница чата не заходит под неё. */
-  #app.chat-mode #bottom-nav { display:flex!important; position:absolute!important; left:12px!important; right:12px!important; bottom:calc(10px + env(safe-area-inset-bottom,0px))!important; height:64px!important; padding:6px!important; border:1px solid rgba(108,88,76,.10)!important; border-radius:26px!important; background:rgba(255,255,255,.90)!important; -webkit-backdrop-filter:saturate(1.4) blur(16px); backdrop-filter:saturate(1.4) blur(16px); box-shadow:0 10px 30px rgba(92,64,51,.20),0 2px 6px rgba(92,64,51,.08)!important; }
+  #app.chat-mode #bottom-nav { display:flex!important; position:absolute!important; left:12px!important; right:12px!important; bottom:calc(10px + var(--ibar-bi, env(safe-area-inset-bottom, 0px)))!important; height:64px!important; padding:6px!important; border:1px solid rgba(108,88,76,.10)!important; border-radius:26px!important; background:rgba(255,255,255,.90)!important; -webkit-backdrop-filter:saturate(1.4) blur(16px); backdrop-filter:saturate(1.4) blur(16px); box-shadow:0 10px 30px rgba(92,64,51,.20),0 2px 6px rgba(92,64,51,.08)!important; }
   #app.chat-mode { background:#f7f2ed!important; }
   #app.chat-mode #main-content { background:transparent!important; }
-  #app.chat-mode #page-chat.active { bottom:calc(86px + env(safe-area-inset-bottom,0px))!important; background:#f7f2ed; }
+  #app.chat-mode #page-chat.active { bottom:calc(86px + var(--ibar-bi, env(safe-area-inset-bottom, 0px)))!important; background:#f7f2ed; }
   #app.chat-mode #bottom-nav .tab { border-radius:20px; font-size:10.5px; }
   #app.chat-mode #bottom-nav .tab.active { background:#6c584c!important; color:#fff!important; }
   #app.chat-mode #bottom-nav .tab i { font-size:20px; margin-bottom:3px; }
@@ -18178,7 +18221,7 @@ console.log('Inklo patch v36 — applied ✓');
   .stars-profile-close-v56{width:40px;height:40px;border:1px solid rgba(255,255,255,.28);border-radius:14px;background:rgba(255,255,255,.12);color:#fff;font-size:17px;}
   .stars-profile-eyebrow-v56{font-size:9px;letter-spacing:2px;opacity:.72;font-weight:700;}
   .stars-profile-heading-v56{font-size:19px;font-weight:700;margin-top:3px;}
-  .stars-profile-body-v56{overflow-y:auto;flex:1;padding:20px 18px calc(28px + env(safe-area-inset-bottom,0px));}
+  .stars-profile-body-v56{overflow-y:auto;flex:1;padding:20px 18px calc(28px + var(--ibar-bi, env(safe-area-inset-bottom, 0px)));}
   .stars-profile-loading-v56{min-height:180px;display:flex;align-items:center;justify-content:center;gap:10px;color:#8B6F47;}
   .stars-profile-user-v56{display:flex;align-items:center;gap:12px;margin-bottom:18px;}
   .stars-profile-avatar-v56{width:48px;height:48px;border-radius:17px;background:#eee3d7;color:#8B6F47;display:grid;place-items:center;font-size:19px;}
@@ -18827,7 +18870,7 @@ console.log('Inklo patch v36 — applied ✓');
 #app.chat-mode #bottom-nav{display:none!important;}
 #app.chat-mode #main-content{padding-bottom:0!important;background:transparent!important;}
 #app.chat-mode #page-chat.active{bottom:0!important;padding-bottom:0!important;background:#f7f2ed!important;}
-#app.chat-mode #page-chat .chat-input-wrap{padding-bottom:calc(10px + env(safe-area-inset-bottom,0px))!important;}
+#app.chat-mode #page-chat .chat-input-wrap{padding-bottom:calc(10px + var(--ibar-bi, env(safe-area-inset-bottom, 0px)))!important;}
 /* Все три круглые кнопки (микрофон, стоп, отправка) занимают один и тот же слот справа.
    Таймер — сразу слева от него, «Отменить» остаётся по центру строки. */
 #page-chat .chat-input-row{display:flex!important;align-items:center!important;gap:5px!important;}
@@ -18855,7 +18898,7 @@ console.log('Inklo patch v36 — applied ✓');
 .stars-profile-close-v56{width:38px!important;height:38px!important;border:1px solid #e6e9ee!important;border-radius:12px!important;background:#f7f8fa!important;color:#394354!important;font-size:15px!important;cursor:pointer!important;}
 .stars-profile-eyebrow-v56{font-size:9px!important;letter-spacing:1.7px!important;color:#8992a1!important;opacity:1!important;}
 .stars-profile-heading-v56{font-size:20px!important;font-weight:700!important;letter-spacing:-.45px!important;color:#202633!important;}
-.stars-profile-body-v56{padding:20px 20px calc(28px + env(safe-area-inset-bottom,0px))!important;}
+.stars-profile-body-v56{padding:20px 20px calc(28px + var(--ibar-bi, env(safe-area-inset-bottom, 0px)))!important;}
 .stars-balance-card-v56{min-height:132px!important;padding:22px 24px!important;border-radius:20px!important;background:linear-gradient(115deg,#222b3a 0%,#344154 100%)!important;color:#fff!important;box-shadow:0 12px 26px rgba(27,39,56,.14)!important;}
 .stars-balance-caption-v56{font-size:11px!important;letter-spacing:.35px!important;color:#c7cfda!important;opacity:1!important;}
 .stars-balance-card-v56 strong{font-size:36px!important;letter-spacing:-1.3px!important;font-weight:750!important;}
@@ -18961,7 +19004,7 @@ console.log('Inklo patch v36 — applied ✓');
 /* Чат: строка ввода — отдельная плавающая капсула поверх сообщений, без фонового прямоугольника. */
 #app.chat-mode #page-chat.active{position:absolute!important;inset:0!important;overflow:hidden!important;background:transparent!important;}
 #app.chat-mode #page-chat .chat-messages{flex:1 1 auto!important;min-height:0!important;padding-bottom:100px!important;background:#f7f2ed!important;}
-#app.chat-mode #page-chat .chat-input-wrap{position:absolute!important;left:0!important;right:0!important;bottom:0!important;width:100%!important;z-index:45!important;display:block!important;flex:0 0 auto!important;box-sizing:border-box!important;margin:0!important;padding:0 10px calc(10px + env(safe-area-inset-bottom,0px))!important;background:transparent!important;border:0!important;box-shadow:none!important;pointer-events:none!important;}
+#app.chat-mode #page-chat .chat-input-wrap{position:absolute!important;left:0!important;right:0!important;bottom:0!important;width:100%!important;z-index:45!important;display:block!important;flex:0 0 auto!important;box-sizing:border-box!important;margin:0!important;padding:0 10px calc(10px + var(--ibar-bi, env(safe-area-inset-bottom, 0px)))!important;background:transparent!important;border:0!important;box-shadow:none!important;pointer-events:none!important;}
 #app.chat-mode #page-chat .chat-input-wrap::before,#app.chat-mode #page-chat .chat-input-wrap::after{content:none!important;display:none!important;background:transparent!important;box-shadow:none!important;}
 #app.chat-mode #page-chat .chat-input-wrap .chat-input-row{position:relative!important;width:100%!important;box-sizing:border-box!important;margin:0!important;padding:6px 8px!important;min-height:56px!important;background:rgba(255,255,255,.97)!important;border:1px solid rgba(108,88,76,.14)!important;border-radius:30px!important;box-shadow:0 8px 26px rgba(60,40,25,.18),0 1px 4px rgba(60,40,25,.08)!important;pointer-events:auto!important;}
 #app.chat-mode #page-chat .chat-input-wrap .emoji-picker{pointer-events:auto!important;}
@@ -18972,7 +19015,7 @@ console.log('Inklo patch v36 — applied ✓');
 .stars-profile-header-v56{background:#6c584c!important;color:#fff!important;box-shadow:0 5px 18px rgba(60,40,25,.12)!important;}
 .stars-profile-close-v56{border:1px solid rgba(255,255,255,.28)!important;background:rgba(255,255,255,.12)!important;color:#fff!important;}
 .stars-profile-heading-v56{color:#fff!important;}
-.stars-profile-body-v56{padding:20px 18px calc(28px + env(safe-area-inset-bottom,0px))!important;}
+.stars-profile-body-v56{padding:20px 18px calc(28px + var(--ibar-bi, env(safe-area-inset-bottom, 0px)))!important;}
 .stars-balance-card-v56{min-height:0!important;padding:22px!important;border-radius:22px!important;background:linear-gradient(135deg,#6c584c,#92765e)!important;color:#fff!important;box-shadow:0 12px 28px rgba(92,64,51,.18)!important;}
 .stars-balance-caption-v56{color:#fff!important;opacity:.8!important;}
 .stars-balance-card-v56 strong{font-size:34px!important;letter-spacing:-1px!important;font-weight:700!important;}
@@ -19286,7 +19329,7 @@ console.log('Inklo patch v36 — applied ✓');
  function read(id){return lsGet(storageKey(id||chatId()))||'original';}
  function readCustom(id){return lsGet(customKey(id||chatId()))||'';}
  function apply(id){
-  const cid=id||chatId();
+  const cid=(typeof id==='string'&&id)?id:chatId();
   const m=box();if(!m||!cid)return;
   applyTheme(cid);
   const custom=readCustom(cid),chosen=choices.find(c=>c.id===read(cid))||choices[0];
@@ -19348,7 +19391,7 @@ console.log('Inklo patch v36 — applied ✓');
   };
   wrapped.__inkloBgWrapped=true;window.openChat=wrapped;
  }
- document.addEventListener('click',e=>{if(e.target.closest('#chat-menu-btn'))requestAnimationFrame(apply);},true);
+ document.addEventListener('click',e=>{if(e.target.closest('#chat-menu-btn'))requestAnimationFrame(()=>apply());},true);
  document.addEventListener('DOMContentLoaded',()=>{hydrateCloud();apply();});
  hydrateCloud();
  const m=box();if(m)new MutationObserver(()=>{if(chatId())apply();}).observe(m,{childList:true});
@@ -19396,7 +19439,7 @@ console.log('Inklo patch v36 — applied ✓');
   position:absolute!important;
   left:10px!important;
   right:10px!important;
-  bottom:calc(10px + env(safe-area-inset-bottom,0px))!important;
+  bottom:calc(10px + var(--ibar-bi, env(safe-area-inset-bottom, 0px)))!important;
   z-index:47!important;
   width:auto!important;
   max-width:none!important;
@@ -19448,7 +19491,7 @@ console.log('Inklo patch v36 — applied ✓');
     }catch(e){console.warn('Receipts refresh failed:',e);}
     finally{busy=false;}
   }
-  setInterval(refreshReceipts,4000);
+  /* v77 refreshReceipts: заменён опросом v78 */
   document.addEventListener('visibilitychange',()=>{if(!document.hidden){refreshReceipts();try{if(currentChatId&&typeof markIncomingAsRead==='function')markIncomingAsRead(currentChatId);}catch(_){}}});
 
   /* 2. iPhone: если после клавиатуры/жеста страницу сдвинуло вверх — возвращаем на место */
@@ -19459,12 +19502,134 @@ console.log('Inklo patch v36 — applied ✓');
       }
     }catch(_){}
   }
-  window.addEventListener('scroll',resetScroll,{passive:true});
+  
   document.addEventListener('focusout',()=>{setTimeout(resetScroll,60);setTimeout(resetScroll,350);});
   window.addEventListener('pageshow',()=>{resetScroll();});
   window.addEventListener('orientationchange',()=>setTimeout(resetScroll,300));
   if(window.visualViewport){window.visualViewport.addEventListener('resize',()=>setTimeout(resetScroll,120));}
   resetScroll();
+})();
+</script>
+
+<script id="inklo-v78-fixes-js">
+(function(){
+  'use strict';
+  /* A. Не терять запрос «пометить прочитанным», если он пришёл, пока предыдущий ещё выполняется */
+  try{
+    const baseMark=markIncomingAsRead; const again={};
+    markIncomingAsRead=async function(id){
+      const k=String(id||'');
+      const busy=window.__inkloReadBusyChats;
+      if(busy&&busy.has(k)){again[k]=true;return;}
+      await baseMark.call(this,id);
+      if(again[k]){again[k]=false;return markIncomingAsRead(id);}
+    };
+  }catch(e){console.warn('v78 mark wrap failed',e);}
+  /* B. Пока чат открыт и видим — периодически помечаем входящие прочитанными */
+  setInterval(()=>{try{
+    if(typeof currentUser==='undefined'||!currentUser||!currentChatId||currentChatId==='__support__'||document.hidden) return;
+    if(typeof currentPage!=='undefined'&&currentPage!=='chat') return;
+    if(currentChatMeta&&currentChatMeta.isSaved) return;
+    markIncomingAsRead(currentChatId);
+  }catch(_){}},10000);
+  /* C. Запасной способ для отправителя: собеседник открыл чат после отправки (last_read_at) = прочитано.
+        Работает, даже если приложение собеседника не проставило read_at. */
+  let busy=false;
+  async function byLastRead(){
+    if(busy) return;
+    try{
+      if(typeof supabase==='undefined'||!currentUser||!currentChatId||currentChatId==='__support__'||document.hidden) return;
+      const chatId=currentChatId;
+      const mine=(chatMessages||[]).filter(m=>m&&!m.pending&&!m.failed&&String(m.sender_id)===String(currentUser.id)&&m.created_at);
+      const isGroup=!!(currentChatMeta&&currentChatMeta.isGroup);
+      const open=mine.filter(m=>isGroup?true:!m.read_at);
+      if(!open.length) return;
+      busy=true;
+      const {data,error}=await supabase.from('chat_participants').select('user_id,last_read_at').eq('chat_id',chatId).neq('user_id',currentUser.id);
+      if(error||!data||String(currentChatId)!==String(chatId)) return;
+      open.forEach(m=>{
+        const ts=new Date(m.created_at).getTime();
+        const readers=data.filter(p=>p.last_read_at&&new Date(p.last_read_at).getTime()>=ts).map(p=>p.user_id);
+        if(!readers.length) return;
+        if(!messageReads[m.id]) messageReads[m.id]=[];
+        let changed=false;
+        readers.forEach(u=>{if(!messageReads[m.id].includes(u)){messageReads[m.id].push(u);changed=true;}});
+        if(!isGroup&&!m.read_at){m.read_at=new Date().toISOString();changed=true;}
+        if(changed) updateMessageReadIndicator(m.id);
+      });
+    }catch(e){console.warn('lastRead receipts failed',e);}
+    finally{busy=false;}
+  }
+  setInterval(byLastRead,8000);
+  let deb=null;
+  try{
+    const baseRender=renderMessages;
+    renderMessages=function(...a){const r=baseRender.apply(this,a);clearTimeout(deb);deb=setTimeout(byLastRead,350);return r;};
+  }catch(_){}
+})();
+</script>
+
+<script id="inklo-v79-push-js">
+(function(){
+  'use strict';
+  try{
+    const tg=window.Telegram&&window.Telegram.WebApp;
+    if(tg&&tg.initData){
+      tg.ready();
+      tg.expand();
+      if(tg.isVersionAtLeast&&tg.isVersionAtLeast('7.7')&&tg.disableVerticalSwipes)tg.disableVerticalSwipes();
+    }
+  }catch(_){}
+  /* Вставьте сюда ПУБЛИЧНЫЙ VAPID-ключ (см. инструкцию). Пока там заглушка — push не подключается. */
+  const VAPID_PUBLIC_KEY='PASTE_VAPID_PUBLIC_KEY_HERE';
+  const SW_URL='./inklo-push-sw.js';
+  const ready=()=>VAPID_PUBLIC_KEY&&VAPID_PUBLIC_KEY.indexOf('PASTE_')!==0;
+  const supported=()=>('serviceWorker' in navigator)&&('PushManager' in window)&&('Notification' in window)&&location.protocol.startsWith('http');
+  function b64ToU8(s){const p='='.repeat((4-s.length%4)%4),b=(s+p).replace(/-/g,'+').replace(/_/g,'/'),r=atob(b),o=new Uint8Array(r.length);for(let i=0;i<r.length;i++)o[i]=r.charCodeAt(i);return o;}
+  let syncing=false,again=false;
+  async function syncPush(interactive){
+    if(!ready()||!supported()||typeof currentUser==='undefined'||!currentUser||typeof supabase==='undefined') return false;
+    if(Notification.permission!=='granted') return false;
+    if(syncing){again=true;return false;}
+    syncing=true;
+    try{
+      const reg=await navigator.serviceWorker.register(SW_URL);
+      await navigator.serviceWorker.ready;
+      let sub=await reg.pushManager.getSubscription();
+      if(!sub) sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64ToU8(VAPID_PUBLIC_KEY)});
+      const j=sub.toJSON();
+      let settings={};try{settings=notifSettings();}catch(_){}
+      const {error}=await supabase.rpc('register_push_subscription',{p_endpoint:j.endpoint,p_p256dh:j.keys.p256dh,p_auth:j.keys.auth,p_settings:settings,p_user_agent:(navigator.userAgent||'').slice(0,200)});
+      if(error) throw error;
+      return true;
+    }catch(e){
+      console.warn('Push sync failed:',e);
+      if(interactive){try{showToast('Не удалось подключить push-уведомления','error',4000);}catch(_){}}
+      return false;
+    }finally{syncing=false;if(again){again=false;setTimeout(()=>syncPush(false),500);}}
+  }
+  window.inkloSyncPush=syncPush;
+  /* выбор галочек в настройках сразу уходит на сервер */
+  let deb=null;
+  try{
+    const baseSave=saveNotifSettings;
+    saveNotifSettings=function(s){const r=baseSave.apply(this,arguments);clearTimeout(deb);deb=setTimeout(()=>syncPush(false),400);return r;};
+  }catch(_){}
+  /* разрешение выдано → подписываем устройство */
+  try{
+    const baseReq=requestNotifPermission;
+    requestNotifPermission=async function(){const r=await baseReq.apply(this,arguments);if(r==='granted')syncPush(true);return r;};
+  }catch(_){}
+  /* при запуске и возвращении в приложение — обновляем подписку и настройки */
+  [3000,10000].forEach(ms=>setTimeout(()=>syncPush(false),ms));
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncPush(false);});
+  /* ускоряем проверку «можно ли писать» */
+  try{
+    const baseLoad=loadChats;let last=0;
+    loadChats=async function(){const r=await baseLoad.apply(this,arguments);
+      if(Date.now()-last>30000){last=Date.now();try{window.__inkloPrefetchBlocksV79&&window.__inkloPrefetchBlocksV79();}catch(_){}}
+      return r;};
+  }catch(_){}
 })();
 </script>
 </body>
@@ -19776,7 +19941,7 @@ html,body,#app{touch-action:manipulation}
 #page-tamagotchi .companion-chest-btn{
   position:absolute!important;
   left:50%!important;
-  bottom:calc(12px + var(--companion-bottom-height, 190px) + 10px + env(safe-area-inset-bottom, 0px))!important;
+  bottom:calc(12px + var(--companion-bottom-height, 190px) + 10px + var(--ibar-bi, env(safe-area-inset-bottom, 0px)))!important;
   transform:translateX(-50%)!important;
   margin:0!important;
   z-index:8!important;
@@ -20094,7 +20259,7 @@ html,body,#app{touch-action:manipulation}
 /* 3. Системные полосы (статус-бар сверху / жест-полоса снизу) */
 :root{--ibar-top:#6c584c;--ibar-bottom:#ffffff;
   --ibar-ti:max(env(safe-area-inset-top,0px),var(--tg-safe-area-inset-top,0px));
-  --ibar-bi:max(env(safe-area-inset-bottom,0px),var(--tg-safe-area-inset-bottom,0px));}
+  --ibar-bi:env(safe-area-inset-bottom,0px);}
 @media (max-width:499px){
   body{background:
     linear-gradient(var(--ibar-top),var(--ibar-top)) top left/100% var(--ibar-ti) no-repeat,
@@ -20227,7 +20392,7 @@ html,body,#app{touch-action:manipulation}
   }
   function start(){
     schedule();
-    new MutationObserver(schedule).observe(document.body,{childList:true,subtree:true});
+    new MutationObserver(function(muts){if(!(muts.every(function(m){var e=m.target&&(m.target.nodeType===1?m.target:m.target.parentElement);return !!(e&&e.closest&&e.closest('#page-chat,#page-support,#chat-messages'));})))schedule();}).observe(document.body,{childList:true,subtree:true});
     const app=document.getElementById('app');
     if(app)new MutationObserver(()=>{syncBars();schedule();}).observe(app,{attributes:true,subtree:true,attributeFilter:['class','data-inklo-theme','data-inklo-background']});
     const m=document.getElementById('chat-messages');
@@ -20274,6 +20439,8 @@ html,body,#app{touch-action:manipulation}
             <i class="fas fa-download"></i> Установить
           </button>
           
+          <p style="color: rgba(255,255,255,0.7); margin: 16px 0 0; font-size: 12.5px; line-height: 1.45; max-width: 300px;">Сайт откроется в браузере. iPhone: «Поделиться» → «На экран Домой». Android: меню ⋮ → «Установить приложение».</p>
+
           <button id="inklo-pwa-skip-btn" style="background: transparent; color: rgba(255,255,255,0.5); border: none; margin-top: 20px; font-size: 14px; cursor: pointer; text-decoration: underline;">
             Продолжить в Telegram
           </button>
@@ -20283,11 +20450,9 @@ html,body,#app{touch-action:manipulation}
 
         // Кнопка "Установить"
         document.getElementById('inklo-pwa-install-btn').addEventListener('click', function() {
-          if (window.Telegram.WebApp.isVersionAtLeast('8.0')) {
-            window.Telegram.WebApp.addToHomeScreen();
-          } else {
-            alert('Пожалуйста, обновите Telegram, чтобы установить приложение.');
-          }
+          var siteUrl = 'https://inkloapp.github.io/inklo/';
+          try { window.Telegram.WebApp.openLink(siteUrl, { try_instant_view: false }); }
+          catch (e) { try { window.open(siteUrl, '_blank'); } catch (_) { location.href = siteUrl; } }
         });
 
         // Кнопка "Продолжить в Telegram" (если человек не хочет ставить)
@@ -20379,7 +20544,7 @@ html,body,#app{touch-action:manipulation}
 }
 #app.chat-mode #page-support .chat-input-wrap{
   background:transparent!important;border:0!important;box-shadow:none!important;
-  padding:0 10px calc(10px + env(safe-area-inset-bottom,0px))!important;flex:0 0 auto!important;
+  padding:0 10px calc(10px + var(--ibar-bi, env(safe-area-inset-bottom, 0px)))!important;flex:0 0 auto!important;
 }
 #app.chat-mode.inklo-kbd-v53 #page-support .chat-input-wrap{padding-bottom:8px!important;}
 
@@ -20476,6 +20641,7 @@ body:has(#app.inklo-kbd-v53) #inklo-bottom-strip{display:none;}
   try {
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.getRegistrations().then(regs => {
+        regs = regs.filter(r => !/inklo-push-sw\.js/.test(((r.active||r.waiting||r.installing||{}).scriptURL)||''));
         if (!regs.length) return;
         Promise.all(regs.map(r => r.unregister()))
           .then(() => ('caches' in window ? caches.keys().then(ks => Promise.all(ks.map(k => caches.delete(k)))) : null))
