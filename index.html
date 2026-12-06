@@ -11,7 +11,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content" />
 <script>(function(){try{if(/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)){var m=document.querySelector('meta[name="viewport"]');m.setAttribute('content',m.getAttribute('content').replace(/,\s*interactive-widget=[^,]*/,''));}}catch(e){}})();</script>
 <meta name="theme-color" content="#6c584c">
-<meta name="inklo-build" content="v88-20261206">
+<meta name="inklo-build" content="v89-20261206">
 <title>Inklo</title>
 <script id="inklo-v80-ios-insets">
 (function(){
@@ -19488,11 +19488,6 @@ console.log('Inklo patch v36 — applied ✓');
     }catch(_){}
   }
   
-  document.addEventListener('focusout',()=>{setTimeout(resetScroll,60);setTimeout(resetScroll,350);});
-  window.addEventListener('pageshow',()=>{resetScroll();});
-  window.addEventListener('orientationchange',()=>setTimeout(resetScroll,300));
-  if(window.visualViewport){window.visualViewport.addEventListener('resize',()=>setTimeout(resetScroll,120));}
-  resetScroll();
 })();
 </script>
 
@@ -20506,6 +20501,21 @@ html,body,#app{touch-action:manipulation}
 
 <style id="inklo-v87-ios-fullscreen">
 html.inklo-ios-standalone #inklo-bottom-strip { display: none !important; }
+/* шапки выше */
+html.inklo-ios-standalone #header { padding-top: 6px !important; padding-bottom: 10px !important; }
+html.inklo-ios-standalone #app #page-chat.active > .chat-header,
+html.inklo-ios-standalone #app #page-support.active > .chat-header { min-height: 58px !important; padding-top: 6px !important; padding-bottom: 8px !important; }
+/* нижнее меню ниже */
+html.inklo-ios-standalone #bottom-nav,
+html.inklo-ios-standalone #app.chat-mode #bottom-nav { bottom: 14px !important; }
+/* чат: страница до самого низа, без коричневой панели; строка ввода ниже */
+html.inklo-ios-standalone #app.chat-mode:not(.inklo-kbd-v53) #page-chat.active,
+html.inklo-ios-standalone #app.chat-mode:not(.inklo-kbd-v53) #page-support.active { bottom: 0 !important; }
+html.inklo-ios-standalone #app.chat-mode:not(.inklo-kbd-v53) #page-chat .chat-input-wrap,
+html.inklo-ios-standalone #app.chat-mode:not(.inklo-kbd-v53) #page-support .chat-input-wrap,
+html.inklo-ios-standalone #app.chat-mode #page-support .chat-input-wrap { padding-bottom: 12px !important; }
+/* если страницу при вводе чуть сдвинет, сверху будет цвет шапки, а не белое */
+html.inklo-ios-standalone body { background: linear-gradient(#6c584c,#6c584c) top left/100% 80px no-repeat, var(--ibar-bottom,#ffffff) !important; }
 </style>
 <style id="inklo-v83-header-nosel">
 #header,#header *{-webkit-touch-callout:none!important;-webkit-user-select:none!important;user-select:none!important;}
