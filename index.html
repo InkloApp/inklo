@@ -1407,7 +1407,7 @@ html.inklo-network-gate-v63 #scroll-top-btn{display:none!important;visibility:hi
           <div class="chat-input-row">
             <button class="icon-btn" id="chat-attach-btn" title="Прикрепить"><i class="fas fa-paperclip"></i></button>
             <button class="icon-btn" id="chat-emoji-btn" title="Эмодзи"><i class="far fa-smile"></i></button>
-            <textarea id="chat-message-input" rows="1" placeholder="Сообщение..."></textarea>
+            <textarea id="chat-message-input" rows="1" autocomplete="off" autocorrect="on" autocapitalize="sentences" spellcheck="false" enterkeyhint="send" name="inklo-msg-chat" data-lpignore="true" data-1p-ignore data-form-type="other" placeholder="Сообщение..."></textarea>
             <button class="icon-btn" id="chat-mic-btn" title="Голосовое"><i class="fas fa-microphone"></i></button>
             <button class="send-btn" id="chat-send-btn"><i class="fas fa-paper-plane"></i></button>
           </div>
@@ -1504,7 +1504,7 @@ html.inklo-network-gate-v63 #scroll-top-btn{display:none!important;visibility:hi
         <div class="chat-input-wrap">
           <div class="chat-input-row">
             <button class="icon-btn" id="support-attach-btn"><i class="fas fa-paperclip"></i></button>
-            <textarea id="support-message-input" rows="1" placeholder="Ваше сообщение..."></textarea>
+            <textarea id="support-message-input" rows="1" autocomplete="off" autocorrect="on" autocapitalize="sentences" spellcheck="false" enterkeyhint="send" name="inklo-msg-support" data-lpignore="true" data-1p-ignore data-form-type="other" placeholder="Ваше сообщение..."></textarea>
             <button class="send-btn" id="support-send-btn"><i class="fas fa-paper-plane"></i></button>
           </div>
         </div>
@@ -20706,3 +20706,98 @@ body:has(#app.inklo-kbd-v53) #inklo-bottom-strip{display:none;}
   color:#1f2636!important;
 }
 </style>
+
+<style id="inklo-v90-fixes">
+/* ===== v90: шапка чата, клавиатура, регистрация ===== */
+
+/* 1. Шапка чата — на уровне главной шапки (iPhone, установленное приложение) */
+html.inklo-ios-standalone{--inklo-chat-av:46px;}
+html.inklo-ios-standalone #app #page-chat.active > .chat-header,
+html.inklo-ios-standalone #app #page-support.active > .chat-header{
+  min-height:50px!important;padding:0 12px 4px!important;box-sizing:border-box!important;
+}
+html.inklo-ios-standalone #app #page-chat.active .chat-header-avatar,
+html.inklo-ios-standalone #app #page-support.active .chat-header-avatar{
+  flex:0 0 var(--inklo-chat-av)!important;width:var(--inklo-chat-av)!important;height:var(--inklo-chat-av)!important;
+  min-width:var(--inklo-chat-av)!important;min-height:var(--inklo-chat-av)!important;font-size:18px!important;
+}
+
+/* 2. Клавиатура открыта: страница чата доходит до самой клавиатуры,
+      а не оставляет 86px под скрытое нижнее меню */
+#app.chat-mode.inklo-kbd-v53 #page-chat.active,
+#app.chat-mode.inklo-kbd-v53 #page-support.active,
+html.inklo-ios-standalone #app.chat-mode.inklo-kbd-v53 #page-chat.active,
+html.inklo-ios-standalone #app.chat-mode.inklo-kbd-v53 #page-support.active{bottom:0!important;}
+#app.chat-mode.inklo-kbd-v53 #page-chat .chat-input-wrap,
+#app.chat-mode.inklo-kbd-v53 #page-support .chat-input-wrap{padding-bottom:8px!important;}
+
+/* 3. Регистрация / вход: никакой белой полосы и прыжков страницы */
+@media (max-width:499px){
+  html,body{overscroll-behavior:none;}
+  html.inklo-auth-v90,html.inklo-auth-v90 body{background:#6c584c!important;}
+  html.inklo-auth-v90 #inklo-bottom-strip{display:none!important;}
+}
+</style>
+<script id="inklo-v90-fixes-js">
+(function(){
+  'use strict';
+  if(window.__inkloV90)return;window.__inkloV90=true;
+  var root=document.documentElement;
+
+  /* --- экран входа: красим фон под приложением в цвет страницы входа --- */
+  function syncAuth(){
+    var a=document.getElementById('auth-page');
+    var on=!!(a&&getComputedStyle(a).display!=='none');
+    root.classList.toggle('inklo-auth-v90',on);
+  }
+  function watchAuth(){
+    var a=document.getElementById('auth-page');
+    if(a)new MutationObserver(syncAuth).observe(a,{attributes:true,attributeFilter:['style','class']});
+    syncAuth();
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',watchAuth);else watchAuth();
+
+  /* --- iOS сам прокручивает страницу к полю: возвращаем её на место --- */
+  function resetScroll(){
+    try{
+      if(window.scrollX||window.scrollY||document.documentElement.scrollTop||document.body.scrollTop){
+        window.scrollTo(0,0);document.documentElement.scrollTop=0;document.body.scrollTop=0;
+      }
+    }catch(_){}
+  }
+  var t=0;
+  function burst(){
+    resetScroll();
+    clearTimeout(t);
+    [60,160,320,600].forEach(function(ms){setTimeout(resetScroll,ms);});
+  }
+  document.addEventListener('focusin',burst,true);
+  document.addEventListener('focusout',function(){setTimeout(burst,50);},true);
+  window.addEventListener('scroll',function(){
+    var ae=document.activeElement;
+    if(ae&&/^(INPUT|TEXTAREA)$/.test(ae.tagName))resetScroll();
+  },{passive:true});
+  if(window.visualViewport){
+    window.visualViewport.addEventListener('resize',resetScroll);
+    window.visualViewport.addEventListener('scroll',resetScroll);
+  }
+
+  /* --- поля сообщений: просим iOS не показывать «Автозаполнить контакт» --- */
+  function hardenInput(el){
+    if(!el||el.__inkloHard)return;el.__inkloHard=true;
+    el.setAttribute('autocomplete','off');
+    el.setAttribute('autocorrect','on');
+    el.setAttribute('autocapitalize','sentences');
+    el.setAttribute('enterkeyhint','send');
+    el.setAttribute('data-form-type','other');
+    el.setAttribute('data-lpignore','true');
+    el.setAttribute('data-1p-ignore','');
+  }
+  function hardenAll(){
+    ['chat-message-input','support-message-input','admin-chat-input'].forEach(function(id){hardenInput(document.getElementById(id));});
+    document.querySelectorAll('.chat-input-row textarea,#admin-content:has(#admin-chat-messages) textarea').forEach(hardenInput);
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',hardenAll);else hardenAll();
+  document.addEventListener('focusin',function(e){var el=e.target;if(el&&el.tagName==='TEXTAREA'&&el.closest&&el.closest('.chat-input-row'))hardenInput(el);},true);
+})();
+</script>
