@@ -11,8 +11,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content" />
 <script>(function(){try{if(/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)){var m=document.querySelector('meta[name="viewport"]');m.setAttribute('content',m.getAttribute('content').replace(/,\s*interactive-widget=[^,]*/,''));}}catch(e){}})();</script>
 <meta name="theme-color" content="#6c584c">
-<meta name="inklo-build" content="v92-20261206">
+<meta name="inklo-build" content="v93-20261206">
 <title>Inklo</title>
+<script id="inklo-v93-platform">(function(){try{var ua=navigator.userAgent||"";if(/Android/i.test(ua))document.documentElement.classList.add("inklo-android");}catch(e){}})();</script>
 <script id="inklo-v80-ios-insets">
 (function(){
   try{
@@ -2776,7 +2777,7 @@ document.getElementById('egg-img').addEventListener('click', () => { eggClicks++
 document.getElementById('egg-name-input').addEventListener('input', function() { document.getElementById('egg-name-done').disabled = !this.value.trim(); });
 document.getElementById('egg-name-done').addEventListener('click', () => { const name = document.getElementById('egg-name-input').value.trim(); if (!name) return; document.getElementById('egg-splash').classList.remove('active'); if (eggResolve) { eggResolve(name); eggResolve = null; } });
 
-function openDrawer() { document.getElementById('drawer-overlay').classList.add('open'); document.getElementById('drawer').classList.add('open'); refreshDrawerUser(); updateSupportAndAdminDots(); checkAdminStatus(); }
+function openDrawer() { document.getElementById('drawer-overlay').classList.add('open'); document.getElementById('drawer').classList.add('open'); refreshDrawerUser(); /* v93: сетевые запросы — после анимации, чтобы панель не лагала */ setTimeout(() => { try { updateSupportAndAdminDots(); checkAdminStatus(); } catch (e) {} }, 320); }
 function closeDrawer() { document.getElementById('drawer-overlay').classList.remove('open'); document.getElementById('drawer').classList.remove('open'); }
 document.getElementById('hamburger-btn').addEventListener('click', openDrawer);
 document.getElementById('drawer-close').addEventListener('click', closeDrawer);
@@ -3510,7 +3511,48 @@ document.getElementById('publish-confirm').addEventListener('click', async () =>
 
 function feedVisibilityFilter(p) { if (!currentUser) return !p.is_blocked; if (p.owner_id === currentUser.id) return true; if (p.is_blocked) return false; if (p.pending_review) return false; return true; }
 function filterFeedPosts(posts) { if (currentFeedTab === 'posts') return posts.filter(p => !p.is_book); if (currentFeedTab === 'books') return posts.filter(p => p.is_book); return posts; }
-async function loadFeed() { if (isLoading) return; isLoading = true; const container = document.getElementById('feed-list'); const hadContent = container && container.children.length > 0; if (!hadContent) container.innerHTML = '<div class="empty-state"><i class="fas fa-spinner fa-spin"></i></div>'; try { await purgeExpiredBlocked(); const { data: posts } = await supabase.from('posts').select('*').order('created_at', { ascending: false }).limit(200); let list = (posts || []).filter(feedVisibilityFilter); if (!list.length) { allPosts = []; renderFeed([]); isLoading = false; return; } const ownerIds = [...new Set(list.map(p => p.owner_id).filter(Boolean))]; const postIds = list.map(p => p.id); const bookIds = list.filter(p => p.is_book).map(p => p.id); const [pr, lk, cm, ml, mf, rt] = await Promise.all([supabase.from('profiles').select('owner_id, display_name, username, avatar_url').in('owner_id', ownerIds), supabase.from('likes').select('post_id').in('post_id', postIds), supabase.from('comments').select('post_id').in('post_id', postIds), currentUser ? supabase.from('likes').select('post_id').in('post_id', postIds).eq('user_id', currentUser.id) : Promise.resolve({ data: [] }), currentUser ? supabase.from('favorites').select('post_id').in('post_id', postIds).eq('user_id', currentUser.id) : Promise.resolve({ data: [] }), bookIds.length ? supabase.from('book_ratings').select('post_id, rating').in('post_id', bookIds) : Promise.resolve({ data: [] })]); const pm = {}; (pr.data || []).forEach(p => pm[p.owner_id] = p); const lkc = {}, cmc = {}; (lk.data || []).forEach(x => lkc[x.post_id] = (lkc[x.post_id] || 0) + 1); (cm.data || []).forEach(x => cmc[x.post_id] = (cmc[x.post_id] || 0) + 1); const myL = new Set((ml.data || []).map(x => x.post_id)); const myF = new Set((mf.data || []).map(x => x.post_id)); const ratingMap = {}; (rt.data || []).forEach(r => { if (!ratingMap[r.post_id]) ratingMap[r.post_id] = { sum: 0, count: 0 }; ratingMap[r.post_id].sum += r.rating; ratingMap[r.post_id].count += 1; }); list.forEach(p => { p.profiles = pm[p.owner_id] || null; p.likes_count = lkc[p.id] || 0; p.comments_count = cmc[p.id] || 0; p.user_liked = myL.has(p.id); p.user_favorited = myF.has(p.id); if (p.is_book) { const r = extractTagsFromText(p.summary || ''); p.tags = r.tags; p.summary = r.clean; } p.rating_avg = ratingMap[p.id] ? (ratingMap[p.id].sum / ratingMap[p.id].count) : 0; p.rating_count = ratingMap[p.id] ? ratingMap[p.id].count : 0; }); allPosts = list; renderFeed(filterFeedPosts(allPosts)); } finally { isLoading = false; } await updateSupportAndAdminDots(); }
+/* v93: лента грузится быстрее — сначала первые 30 постов, остальное догружается в фоне;
+   удаление просроченных и бейджи больше не блокируют показ ленты. */
+async function inkloFeedEnrichV93(list) {
+  const ownerIds = [...new Set(list.map(p => p.owner_id).filter(Boolean))]; const postIds = list.map(p => p.id); const bookIds = list.filter(p => p.is_book).map(p => p.id);
+  const [pr, lk, cm, ml, mf, rt] = await Promise.all([supabase.from('profiles').select('owner_id, display_name, username, avatar_url').in('owner_id', ownerIds), supabase.from('likes').select('post_id').in('post_id', postIds), supabase.from('comments').select('post_id').in('post_id', postIds), currentUser ? supabase.from('likes').select('post_id').in('post_id', postIds).eq('user_id', currentUser.id) : Promise.resolve({ data: [] }), currentUser ? supabase.from('favorites').select('post_id').in('post_id', postIds).eq('user_id', currentUser.id) : Promise.resolve({ data: [] }), bookIds.length ? supabase.from('book_ratings').select('post_id, rating').in('post_id', bookIds) : Promise.resolve({ data: [] })]);
+  const pm = {}; (pr.data || []).forEach(p => pm[p.owner_id] = p); const lkc = {}, cmc = {}; (lk.data || []).forEach(x => lkc[x.post_id] = (lkc[x.post_id] || 0) + 1); (cm.data || []).forEach(x => cmc[x.post_id] = (cmc[x.post_id] || 0) + 1); const myL = new Set((ml.data || []).map(x => x.post_id)); const myF = new Set((mf.data || []).map(x => x.post_id)); const ratingMap = {}; (rt.data || []).forEach(r => { if (!ratingMap[r.post_id]) ratingMap[r.post_id] = { sum: 0, count: 0 }; ratingMap[r.post_id].sum += r.rating; ratingMap[r.post_id].count += 1; });
+  window.__inkloPostMetaV93 = window.__inkloPostMetaV93 || {};
+  list.forEach(p => { p.profiles = pm[p.owner_id] || null; p.likes_count = lkc[p.id] || 0; p.comments_count = cmc[p.id] || 0; p.user_liked = myL.has(p.id); p.user_favorited = myF.has(p.id); if (p.is_book) { const am = String(p.summary || '').match(/##AGE##([^#\n]+)##\/AGE##/); window.__inkloPostMetaV93[p.id] = { age: am ? am[1] : null, owner_id: p.owner_id || null }; const r = extractTagsFromText(p.summary || ''); p.tags = r.tags; p.summary = r.clean; } else { window.__inkloPostMetaV93[p.id] = { age: null, owner_id: p.owner_id || null }; } p.rating_avg = ratingMap[p.id] ? (ratingMap[p.id].sum / ratingMap[p.id].count) : 0; p.rating_count = ratingMap[p.id] ? ratingMap[p.id].count : 0; });
+}
+async function loadFeed() {
+  if (isLoading) return; isLoading = true;
+  const container = document.getElementById('feed-list'); const hadContent = container && container.children.length > 0;
+  if (!hadContent) container.innerHTML = '<div class="empty-state"><i class="fas fa-spinner fa-spin"></i></div>';
+  try {
+    setTimeout(() => { try { purgeExpiredBlocked(); } catch (e) {} }, 4000);
+    const FIRST = 30, TOTAL = 200;
+    const q = (from, to) => supabase.from('posts').select('*').order('created_at', { ascending: false }).range(from, to);
+    if (hadContent) {
+      const { data: posts } = await q(0, TOTAL - 1);
+      const list = (posts || []).filter(feedVisibilityFilter);
+      if (!list.length) { allPosts = []; renderFeed([]); return; }
+      await inkloFeedEnrichV93(list); allPosts = list; renderFeed(filterFeedPosts(allPosts));
+    } else {
+      const { data: p1 } = await q(0, FIRST - 1);
+      const raw1 = p1 || [];
+      if (!raw1.length) { allPosts = []; renderFeed([]); return; }
+      const list1 = raw1.filter(feedVisibilityFilter);
+      if (list1.length) { await inkloFeedEnrichV93(list1); allPosts = list1; renderFeed(filterFeedPosts(allPosts)); }
+      if (raw1.length >= FIRST) {
+        const { data: p2 } = await q(FIRST, TOTAL - 1);
+        const list2 = (p2 || []).filter(feedVisibilityFilter);
+        if (list2.length) {
+          await inkloFeedEnrichV93(list2);
+          const sc = document.getElementById('main-content'); const st = sc ? sc.scrollTop : 0;
+          allPosts = list1.concat(list2);
+          if (currentPage === 'home') { renderFeed(filterFeedPosts(allPosts)); if (sc) sc.scrollTop = st; }
+        } else if (!list1.length) { allPosts = []; renderFeed([]); }
+      }
+    }
+  } finally { isLoading = false; }
+  Promise.resolve().then(() => updateSupportAndAdminDots()).catch(() => {});
+}
 function renderFeed(posts) {
   adminDetailReturnTo = null; const container = document.getElementById('feed-list');
   let popularHtml = '';
@@ -4268,7 +4310,7 @@ async function openAdminSupportChat(userId) {
   if (adminSupportSelMode) { box.querySelectorAll('.support-msg').forEach(el => { el.addEventListener('click', (e) => { e.stopPropagation(); const mid = el.dataset.msgId; if (adminSupportSelMsgs.has(mid)) adminSupportSelMsgs.delete(mid); else adminSupportSelMsgs.add(mid); el.classList.toggle('selected', adminSupportSelMsgs.has(mid)); const cnt = document.querySelector('.chat-selection-bar .sel-count'); if (cnt) cnt.textContent = `Выбрано: ${adminSupportSelMsgs.size}`; }); }); document.getElementById('adm-sel-cancel').addEventListener('click', async () => { adminSupportSelMode = false; adminSupportSelMsgs.clear(); await openAdminSupportChat(adminSupportUserId); }); document.getElementById('adm-sel-delete').addEventListener('click', () => { if (!adminSupportSelMsgs.size) return; const ids = [...adminSupportSelMsgs]; showConfirm(`Удалить ${ids.length} сообщение?`, () => { deleteSupportMessages(ids); }); }); }
   else { box.querySelectorAll('.support-msg').forEach(el => { const mid = el.dataset.msgId; let timer = null; const openMenu = () => { const content = document.getElementById('msg-menu-content'); content.innerHTML = `<div class="msg-menu-item" data-action="select"><i class="fas fa-check-square"></i> Выбрать несколько</div><div class="msg-menu-item danger" data-action="delete"><i class="fas fa-trash"></i> Удалить</div>`; content.querySelectorAll('.msg-menu-item').forEach(item => item.addEventListener('click', () => { const a = item.dataset.action; closeModal('msg-menu-modal'); if (a === 'select') { adminSupportSelMode = true; adminSupportSelMsgs = new Set([mid]); openAdminSupportChat(adminSupportUserId); } else if (a === 'delete') { showConfirm('Удалить сообщение?', () => deleteSupportMessages([mid])); } })); openModal('msg-menu-modal'); }; el.addEventListener('touchstart', () => { timer = setTimeout(() => { timer = null; openMenu(); }, 500); }, { passive: true }); el.addEventListener('touchend', () => { if (timer) { clearTimeout(timer); timer = null; } }); el.addEventListener('touchmove', () => { if (timer) { clearTimeout(timer); timer = null; } }, { passive: true }); el.addEventListener('contextmenu', (e) => { e.preventDefault(); openMenu(); }); }); }
   const input = document.getElementById('admin-reply-input');
-  input.addEventListener('input', function() { this.style.height = 'auto'; this.style.height = Math.min(this.scrollHeight, 120) + 'px'; });
+  input.addEventListener('input', function() { if (this.hasAttribute && this.hasAttribute('data-inklo-ce')) return; const el = this; if (el.__growRafV93) return; el.__growRafV93 = requestAnimationFrame(() => { el.__growRafV93 = 0; el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight, 120) + 'px'; }); });
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); document.getElementById('admin-reply-send').click(); } });
   document.getElementById('admin-chat-back').addEventListener('click', () => { adminSupportUserId = null; adminSupportOpenSeq++; loadAdminRequests(); });
   document.getElementById('admin-support-attach-btn').addEventListener('click', () => document.getElementById('admin-support-attach-input').click());
@@ -5088,7 +5130,7 @@ if (!upErr) {
 }
 document.getElementById('chat-send-btn').addEventListener('click', sendChatMessage);
 document.getElementById('chat-message-input').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendChatMessage(); } });
-document.getElementById('chat-message-input').addEventListener('input', function() { this.style.height = 'auto'; this.style.height = Math.min(this.scrollHeight, 120) + 'px'; });
+document.getElementById('chat-message-input').addEventListener('input', function() { if (this.hasAttribute && this.hasAttribute('data-inklo-ce')) return; const el = this; if (el.__growRafV93) return; el.__growRafV93 = requestAnimationFrame(() => { el.__growRafV93 = 0; el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight, 120) + 'px'; }); });
 /* ============ МУЛЬТИ-ВЛОЖЕНИЯ В ЧАТЕ (до 5 файлов) ============ */
 function renderAttachPreview() {
   const preview = document.getElementById('chat-attach-preview');
@@ -5410,7 +5452,12 @@ async function updateReportsDot() {
 // Reports badge is refreshed by updateSupportAndAdminDots and Realtime.
 
 /* Инжектор кнопки "Пожаловаться" в ленту / профиль / админку */
+let _reportInjectorTimerV93 = 0;
 const _reportInjector = new MutationObserver(() => {
+  if (_reportInjectorTimerV93) return;
+  _reportInjectorTimerV93 = setTimeout(() => { _reportInjectorTimerV93 = 0; _injectReportButtonsV93(); }, 250);
+});
+function _injectReportButtonsV93() {
   if (!currentUser) return;
   document.querySelectorAll('.post-item[data-id]').forEach(item => {
     const actions = item.querySelector('.post-actions');
@@ -5430,7 +5477,7 @@ const _reportInjector = new MutationObserver(() => {
     });
     actions.appendChild(span);
   });
-});
+}
 document.addEventListener('DOMContentLoaded', () => {
   const appEl = document.getElementById('app');
   if (appEl) _reportInjector.observe(appEl, { childList: true, subtree: true });
@@ -6517,7 +6564,7 @@ console.log('Inklo patch v6 — applied');
     newInput.value = msgInput.value;
     msgInput.replaceWith(newInput);
     newInput.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendChatMessage(); } });
-    newInput.addEventListener('input', function() { this.style.height = 'auto'; this.style.height = Math.min(this.scrollHeight, 120) + 'px'; });
+    newInput.addEventListener('input', function() { if (this.hasAttribute && this.hasAttribute('data-inklo-ce')) return; const el = this; if (el.__growRafV93) return; el.__growRafV93 = requestAnimationFrame(() => { el.__growRafV93 = 0; el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight, 120) + 'px'; }); });
   }
 })();
 
@@ -6713,27 +6760,46 @@ function _cleanAgesInDOM() {
     el.textContent = el.textContent.replace(/##AGE##[^#\n]{1,15}##\/AGE##\s*/g, '');
   });
 }
-setInterval(_cleanAgesInDOM, 1500);
+setInterval(() => { if (document.visibilityState === "visible") _cleanAgesInDOM(); }, 4000);
 
 /* ========== 3. Бейдж возраста + фикс "Автор" в списках ========== */
 const _ageCache = {};
+let _ageQueueV93 = null;
+function _ageFetchBatchV93(id) {
+  if (!_ageQueueV93) {
+    const q = _ageQueueV93 = { ids: new Set(), waiters: [] };
+    q.promise = new Promise(resolve => setTimeout(async () => {
+      _ageQueueV93 = null;
+      const ids = Array.from(q.ids);
+      try {
+        for (let i = 0; i < ids.length; i += 100) {
+          const chunk = ids.slice(i, i + 100);
+          const { data } = await supabase.from('posts').select('id, summary, is_book, owner_id').in('id', chunk);
+          const got = {};
+          (data || []).forEach(row => {
+            let age = null;
+            if (row.is_book && row.summary) { const m = String(row.summary).match(/##AGE##([^#\n]+)##\/AGE##/); if (m) age = m[1]; }
+            got[String(row.id)] = { age, owner_id: row.owner_id || null };
+          });
+          chunk.forEach(cid => { _ageCache[cid] = got[String(cid)] || { age: null, owner_id: null }; });
+        }
+      } catch (e) { ids.forEach(cid => { if (_ageCache[cid] === undefined) _ageCache[cid] = { age: null, owner_id: null }; }); }
+      resolve();
+    }, 60));
+  }
+  _ageQueueV93.ids.add(id);
+  return _ageQueueV93.promise.then(() => _ageCache[id] || { age: null, owner_id: null });
+}
 async function _processPostItem(item) {
   if (!item || item.dataset.v10checked) return;
   item.dataset.v10checked = '1';
   const id = item.dataset.id;
   if (!id) return;
   let info = _ageCache[id];
+  if (info === undefined && window.__inkloPostMetaV93 && window.__inkloPostMetaV93[id]) { info = _ageCache[id] = window.__inkloPostMetaV93[id]; }
   if (info === undefined) {
-    try {
-      const { data } = await supabase.from('posts').select('summary, is_book, owner_id').eq('id', id).maybeSingle();
-      let age = null;
-      if (data && data.is_book && data.summary) {
-        const m = String(data.summary).match(/##AGE##([^#\n]+)##\/AGE##/);
-        if (m) age = m[1];
-      }
-      info = { age, owner_id: data ? data.owner_id : null };
-      _ageCache[id] = info;
-    } catch(e) { _ageCache[id] = { age: null, owner_id: null }; return; }
+    /* v93: вместо отдельного запроса на каждый пост — один пакетный запрос на всех */
+    try { info = await _ageFetchBatchV93(id); } catch(e) { _ageCache[id] = { age: null, owner_id: null }; return; }
   }
   if (currentUser && info.owner_id === currentUser.id) {
     const au = item.querySelector('.author-link');
@@ -9033,10 +9099,7 @@ buildProfilePostHtml = function(post) {
 const _v24LF = loadFeed;
 loadFeed = async function() {
   await _v24LF();
-  if (Array.isArray(allPosts)) {
-    allPosts.forEach(_fixAuthor);
-    if (currentPage === 'home') renderFeed(filterFeedPosts(allPosts));
-  }
+  if (Array.isArray(allPosts)) allPosts.forEach(_fixAuthor); /* v93: renderFeed уже применяет _fixAuthor — повторный рендер ленты не нужен */
 };
 
 // 6. Перехват публикации поста (чтобы не было мигания "Автор")
@@ -10344,7 +10407,7 @@ document.head.appendChild(style);
 /* 2. Предзагрузка всех картинок из ленты в кэш браузера */
 const _v35LoadFeed = loadFeed;
 loadFeed = async function() {
-  await _v35LoadFeed();
+  await _v35LoadFeed(); return; /* v93: массовая предзагрузка всех картинок ленты отключена — она забивала сеть и тормозила показ публикаций */
   
   if (!Array.isArray(allPosts)) return;
   
@@ -16287,9 +16350,12 @@ console.log('Inklo patch v36 — applied ✓');
       setRemoteTyping(!!payload.typing);
     });
     typingChannel.subscribe();
+    let lastTypingSentV93 = 0;
     const sendTyping = () => {
       if (!typingChannel || typingChatId !== String(currentChatId || '')) return;
-      void typingChannel.send({ type: 'broadcast', event: 'typing', payload: { userId: currentUser.id, typing: true } });
+      const nowV93 = Date.now();
+      if (nowV93 - lastTypingSentV93 > 1200) { lastTypingSentV93 = nowV93; /* v93: не чаще раза в 1.2 с, а не на каждую букву */
+        void typingChannel.send({ type: 'broadcast', event: 'typing', payload: { userId: currentUser.id, typing: true } }); }
       clearTimeout(typingTimer);
       typingTimer = setTimeout(() => { void stopTypingBroadcast(); }, 1500);
     };
@@ -20526,7 +20592,7 @@ html,body,#app{touch-action:manipulation}
   let raf=0;
   function schedule(){
     if(raf)return;
-    raf=requestAnimationFrame(()=>{raf=0;fixOfficialNames();syncBars();hideOfficialDelete();});
+    raf=setTimeout(()=>{raf=requestAnimationFrame(()=>{raf=0;fixOfficialNames();syncBars();hideOfficialDelete();});},120);
   }
   function start(){
     schedule();
@@ -20990,4 +21056,77 @@ html.inklo-ios-standalone{--inklo-head-h:56px;}
     min-width:var(--inklo-av)!important;min-height:var(--inklo-av)!important;
   }
 }
+</style>
+
+<style id="inklo-v93-fixes">
+/* ===== Inklo v93 ===== */
+
+/* 1. Зелёный индикатор «онлайн» — поверх аватарки, на её краю, а не обрезан рамкой */
+html:root:root #app #page-chat.active .chat-header-avatar,
+html:root:root #app #page-support.active .chat-header-avatar,
+html:root:root .chat-list-item .chat-avatar,
+html:root:root .user-item .avatar,
+html:root:root .group-member-item .avatar{overflow:visible!important;}
+html:root:root .chat-header-avatar img,
+html:root:root .chat-list-item .chat-avatar img,
+html:root:root .user-item .avatar img,
+html:root:root .group-member-item .avatar img{border-radius:50%!important;}
+html:root:root .online-dot{
+  position:absolute!important;right:0!important;bottom:0!important;left:auto!important;top:auto!important;
+  z-index:20!important;border-radius:50%!important;background:#27ae60!important;
+  box-sizing:content-box!important;border:2px solid #fff!important;
+  width:11px!important;height:11px!important;pointer-events:none;
+  box-shadow:0 0 0 1px rgba(0,0,0,.06)!important;
+}
+html:root:root .user-item .avatar .online-dot{width:9px!important;height:9px!important;}
+html:root:root .group-member-item .avatar .online-dot{width:8px!important;height:8px!important;}
+
+/* 2. Поле ввода на iPhone (contenteditable) — те же размеры и рост по высоте, что у textarea на Android */
+.inklo-ce{
+  box-sizing:border-box!important;height:auto!important;min-height:41px!important;max-height:120px!important;
+  padding:10px 8px!important;font-size:15px!important;line-height:1.4!important;
+  align-self:center;
+}
+
+/* 5. Кнопки «лайк» и «избранное» в публикации: Safari на iPhone красит <button> в системный синий */
+html .detail-actions button.like-btn,
+html .detail-actions button.favorite-btn{
+  -webkit-appearance:none;appearance:none;color:#5C4033;-webkit-text-fill-color:currentColor;
+}
+html .detail-actions button.like-btn.liked{color:#e74c3c;}
+html .detail-actions button.favorite-btn.favorited{color:#f1c40f;}
+
+/* 4. Боковая панель: анимация через transform (GPU) вместо left (перерасчёт раскладки на каждом кадре) */
+html #drawer{
+  left:0!important;transform:translate3d(-105%,0,0);visibility:hidden;will-change:transform;
+  transition:transform .22s cubic-bezier(.4,0,.2,1),visibility 0s linear .22s!important;
+}
+html #drawer.open{transform:translate3d(0,0,0);visibility:visible;transition:transform .22s cubic-bezier(.4,0,.2,1),visibility 0s!important;}
+html #drawer-overlay{
+  display:block!important;opacity:0;visibility:hidden;pointer-events:none;
+  transition:opacity .22s ease,visibility 0s linear .22s!important;
+}
+html #drawer-overlay.open{opacity:1;visibility:visible;pointer-events:auto;transition:opacity .22s ease,visibility 0s!important;}
+/* на сенсорных экранах :hover «залипает» после тапа и сдвигает пункты меню (перерасчёт раскладки) */
+@media (hover:none){
+  #drawer .drawer-item:hover,#drawer .drawer-user:hover{background:transparent;padding-left:0;}
+}
+
+/* 4. Android: убираем самые тяжёлые для отрисовки эффекты */
+html.inklo-android *,html.inklo-android *::before,html.inklo-android *::after{
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+}
+html.inklo-android #bottom-nav,
+html.inklo-android #app.chat-mode #bottom-nav{background:#fff!important;box-shadow:0 3px 12px rgba(92,64,51,.18)!important;}
+html.inklo-android .comments-section .add-comment{background:#fff!important;}
+html.inklo-android .media-viewer{background:rgba(20,15,10,.96)!important;}
+html.inklo-android .companion-pet-img{filter:none!important;}
+html.inklo-android #app .chat-input-wrap .chat-input-row,
+html.inklo-android #app.chat-mode #page-chat .chat-input-wrap .chat-input-row{
+  background:#fff!important;box-shadow:0 2px 10px rgba(60,40,25,.16)!important;
+}
+/* Android: длинная лента не рисуется целиком — браузер пропускает посты за пределами экрана */
+html.inklo-android #feed-list .post-item,
+html.inklo-android #profile-posts-container .post-item{content-visibility:auto;contain-intrinsic-size:auto 320px;}
+html.inklo-android .page{animation:none!important;}
 </style>
