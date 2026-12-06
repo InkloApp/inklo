@@ -11,9 +11,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content" />
 <script>(function(){try{if(/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)){var m=document.querySelector('meta[name="viewport"]');m.setAttribute('content',m.getAttribute('content').replace(/,\s*interactive-widget=[^,]*/,''));}}catch(e){}})();</script>
 <meta name="theme-color" content="#6c584c">
-<meta name="inklo-build" content="v93-20261206">
+<meta name="inklo-build" content="v94-20261206">
 <title>Inklo</title>
-<script id="inklo-v93-platform">(function(){try{var ua=navigator.userAgent||"";if(/Android/i.test(ua))document.documentElement.classList.add("inklo-android");}catch(e){}})();</script>
+<script id="inklo-v93-platform">(function(){try{window.__inkloFieldSizingV94=!!(window.CSS&&CSS.supports&&CSS.supports("field-sizing","content"));var ua=navigator.userAgent||"";if(/Android/i.test(ua))document.documentElement.classList.add("inklo-android");}catch(e){}})();</script>
 <script id="inklo-v80-ios-insets">
 (function(){
   try{
@@ -226,10 +226,10 @@
   .tab-label { font-size:10px; opacity:0.8; }
   .tab-badge { position:absolute; top:6px; right:calc(50% - 22px); min-width:16px; height:16px; border-radius:8px; background:#e74c3c; color:#fff; font-size:10px; font-weight:700; display:flex; align-items:center; justify-content:center; padding:0 4px; line-height:1; }
   .tab-badge.dot { min-width:10px; width:10px; height:10px; padding:0; border-radius:50%; top:8px; right:calc(50% - 20px); }
-  #drawer-overlay { position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.4); z-index:100; display:none; opacity:0; transition:opacity 0.3s; }
-  #drawer-overlay.open { display:block; opacity:1; }
-  #drawer { position:fixed; top:0; left:-280px; width:280px; height:100%; background:#ffffff; z-index:110; padding:20px; transition:left 0.3s cubic-bezier(0.4,0,0.2,1); box-shadow:2px 0 20px rgba(0,0,0,0.08); overflow-y:auto; }
-  #drawer.open { left:0; }
+  #drawer-overlay { position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.4); z-index:100; opacity:0; visibility:hidden; pointer-events:none; transition:opacity .22s ease, visibility 0s linear .22s; }
+  #drawer-overlay.open { opacity:1; visibility:visible; pointer-events:auto; transition:opacity .22s ease, visibility 0s; }
+  #drawer { position:fixed; top:0; left:0; width:280px; height:100%; background:#ffffff; z-index:110; padding:20px; transform:translate3d(-105%,0,0); visibility:hidden; transition:transform .22s cubic-bezier(0.4,0,0.2,1), visibility 0s linear .22s; box-shadow:2px 0 20px rgba(0,0,0,0.08); overflow-y:auto; }
+  #drawer.open { transform:translate3d(0,0,0); visibility:visible; transition:transform .22s cubic-bezier(0.4,0,0.2,1), visibility 0s; }
   #drawer .close-drawer { text-align:right; font-size:28px; cursor:pointer; color:#6c584c; margin-bottom:10px; }
   #drawer .drawer-user { display:flex; align-items:center; gap:12px; padding:10px 0 16px; border-bottom:1px solid #f0ebe6; margin-bottom:10px; cursor:pointer; }
   #drawer .drawer-user:hover { background:#fdfaf7; border-radius:10px; padding-left:6px; }
@@ -1575,6 +1575,8 @@ html.inklo-network-gate-v63 #scroll-top-btn{display:none!important;visibility:hi
             <button type="button" data-format="strikeThrough" aria-label="Зачёркнутый"><s>S</s></button>
             <button type="button" data-format="insertUnorderedList" aria-label="Маркированный список">•</button>
             <button type="button" data-format="insertOrderedList" aria-label="Нумерованный список">1.</button>
+            <button type="button" id="inklo-import-chapter-btn" class="btn btn-sm btn-outline"><i class="fas fa-file-import"></i> Импорт главы</button>
+            <input type="file" id="inklo-import-chapter-input" accept=".txt,.md,.markdown,.docx,text/plain" style="display:none" />
           </div>
           <input type="text" id="chapter-title-input" placeholder="Название главы" />
           <div id="chapter-content" contenteditable="true"></div>
@@ -2861,7 +2863,7 @@ async function openFollowsModal(userId, type) {
 document.getElementById('follows-modal-close').addEventListener('click', () => closeModal('follows-modal'));
 
 async function updateLastSeen() { if (!currentUser) return; try { await supabase.from('profiles').update({ last_seen: new Date().toISOString() }).eq('owner_id', currentUser.id); } catch (e) {} }
-setInterval(() => { if (currentUser) updateLastSeen(); }, 30000);
+/* v94: дубль убран — «был в сети» обновляет heartbeat v55 (каждые 15 с) */
 
 let _ensureCompanionPromise = null;
 async function ensureCompanion(force = false) { if (!currentUser) return null; if (force) { try { const { data } = await supabase.from('companions').select('*').eq('owner_id', currentUser.id).maybeSingle(); if (data) return data; } catch (e) {} } if (_ensureCompanionPromise) return _ensureCompanionPromise; _ensureCompanionPromise = (async () => { try { const { data: ex } = await supabase.from('companions').select('*').eq('owner_id', currentUser.id).maybeSingle(); if (ex) return ex; const { data: cr, error } = await supabase.from('companions').upsert({ owner_id: currentUser.id, name: 'Чирик', level: 1, coins: 20, health: 100, happiness: 100, last_fed: new Date().toISOString(), last_played: new Date().toISOString(), last_tick_at: new Date().toISOString() }, { onConflict: 'owner_id' }).select().single(); if (error) { const { data: fb } = await supabase.from('companions').select('*').eq('owner_id', currentUser.id).maybeSingle(); return fb; } return cr; } finally { _ensureCompanionPromise = null; } })(); return _ensureCompanionPromise; }
@@ -4310,7 +4312,7 @@ async function openAdminSupportChat(userId) {
   if (adminSupportSelMode) { box.querySelectorAll('.support-msg').forEach(el => { el.addEventListener('click', (e) => { e.stopPropagation(); const mid = el.dataset.msgId; if (adminSupportSelMsgs.has(mid)) adminSupportSelMsgs.delete(mid); else adminSupportSelMsgs.add(mid); el.classList.toggle('selected', adminSupportSelMsgs.has(mid)); const cnt = document.querySelector('.chat-selection-bar .sel-count'); if (cnt) cnt.textContent = `Выбрано: ${adminSupportSelMsgs.size}`; }); }); document.getElementById('adm-sel-cancel').addEventListener('click', async () => { adminSupportSelMode = false; adminSupportSelMsgs.clear(); await openAdminSupportChat(adminSupportUserId); }); document.getElementById('adm-sel-delete').addEventListener('click', () => { if (!adminSupportSelMsgs.size) return; const ids = [...adminSupportSelMsgs]; showConfirm(`Удалить ${ids.length} сообщение?`, () => { deleteSupportMessages(ids); }); }); }
   else { box.querySelectorAll('.support-msg').forEach(el => { const mid = el.dataset.msgId; let timer = null; const openMenu = () => { const content = document.getElementById('msg-menu-content'); content.innerHTML = `<div class="msg-menu-item" data-action="select"><i class="fas fa-check-square"></i> Выбрать несколько</div><div class="msg-menu-item danger" data-action="delete"><i class="fas fa-trash"></i> Удалить</div>`; content.querySelectorAll('.msg-menu-item').forEach(item => item.addEventListener('click', () => { const a = item.dataset.action; closeModal('msg-menu-modal'); if (a === 'select') { adminSupportSelMode = true; adminSupportSelMsgs = new Set([mid]); openAdminSupportChat(adminSupportUserId); } else if (a === 'delete') { showConfirm('Удалить сообщение?', () => deleteSupportMessages([mid])); } })); openModal('msg-menu-modal'); }; el.addEventListener('touchstart', () => { timer = setTimeout(() => { timer = null; openMenu(); }, 500); }, { passive: true }); el.addEventListener('touchend', () => { if (timer) { clearTimeout(timer); timer = null; } }); el.addEventListener('touchmove', () => { if (timer) { clearTimeout(timer); timer = null; } }, { passive: true }); el.addEventListener('contextmenu', (e) => { e.preventDefault(); openMenu(); }); }); }
   const input = document.getElementById('admin-reply-input');
-  input.addEventListener('input', function() { if (this.hasAttribute && this.hasAttribute('data-inklo-ce')) return; const el = this; if (el.__growRafV93) return; el.__growRafV93 = requestAnimationFrame(() => { el.__growRafV93 = 0; el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight, 120) + 'px'; }); });
+  input.addEventListener('input', function() { if (this.hasAttribute && this.hasAttribute('data-inklo-ce')) return; if (window.__inkloFieldSizingV94) return; const el = this; if (el.__growRafV93) return; el.__growRafV93 = requestAnimationFrame(() => { el.__growRafV93 = 0; el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight, 120) + 'px'; }); });
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); document.getElementById('admin-reply-send').click(); } });
   document.getElementById('admin-chat-back').addEventListener('click', () => { adminSupportUserId = null; adminSupportOpenSeq++; loadAdminRequests(); });
   document.getElementById('admin-support-attach-btn').addEventListener('click', () => document.getElementById('admin-support-attach-input').click());
@@ -5130,7 +5132,7 @@ if (!upErr) {
 }
 document.getElementById('chat-send-btn').addEventListener('click', sendChatMessage);
 document.getElementById('chat-message-input').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendChatMessage(); } });
-document.getElementById('chat-message-input').addEventListener('input', function() { if (this.hasAttribute && this.hasAttribute('data-inklo-ce')) return; const el = this; if (el.__growRafV93) return; el.__growRafV93 = requestAnimationFrame(() => { el.__growRafV93 = 0; el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight, 120) + 'px'; }); });
+document.getElementById('chat-message-input').addEventListener('input', function() { if (this.hasAttribute && this.hasAttribute('data-inklo-ce')) return; if (window.__inkloFieldSizingV94) return; const el = this; if (el.__growRafV93) return; el.__growRafV93 = requestAnimationFrame(() => { el.__growRafV93 = 0; el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight, 120) + 'px'; }); });
 /* ============ МУЛЬТИ-ВЛОЖЕНИЯ В ЧАТЕ (до 5 файлов) ============ */
 function renderAttachPreview() {
   const preview = document.getElementById('chat-attach-preview');
@@ -6564,7 +6566,7 @@ console.log('Inklo patch v6 — applied');
     newInput.value = msgInput.value;
     msgInput.replaceWith(newInput);
     newInput.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendChatMessage(); } });
-    newInput.addEventListener('input', function() { if (this.hasAttribute && this.hasAttribute('data-inklo-ce')) return; const el = this; if (el.__growRafV93) return; el.__growRafV93 = requestAnimationFrame(() => { el.__growRafV93 = 0; el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight, 120) + 'px'; }); });
+    newInput.addEventListener('input', function() { if (this.hasAttribute && this.hasAttribute('data-inklo-ce')) return; if (window.__inkloFieldSizingV94) return; const el = this; if (el.__growRafV93) return; el.__growRafV93 = requestAnimationFrame(() => { el.__growRafV93 = 0; el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight, 120) + 'px'; }); });
   }
 })();
 
@@ -8836,7 +8838,9 @@ style.textContent = `
   transition: transform 0.25s ease, opacity 0.25s ease;
   pointer-events: none;
   border: 1px solid #f0ebe6;
+  will-change: transform, opacity;
 }
+#ptr-indicator.ptr-drag, #ptr-indicator.ptr-drag i { transition: none !important; }
 #ptr-indicator.visible {
   opacity: 1;
 }
@@ -8897,20 +8901,7 @@ function onTouchMove(e) {
   if (dy > 0 && getScrollTop() <= 0) {
     if (e.cancelable) e.preventDefault();
     currentPull = Math.min(dy * 0.5, 100);
-    if (currentPull > 10) {
-      ptr.style.transform = `translate(-50%, ${Math.min(currentPull, threshold + 20)}px)`;
-      ptr.style.opacity = '1';
-      ptr.classList.add('visible');
-      
-      const arrow = ptr.querySelector('i');
-      if (!refreshing) {
-        if (currentPull < threshold) {
-          arrow.style.transform = `rotate(${currentPull * 3}deg)`;
-        } else {
-          arrow.style.transform = 'rotate(180deg)';
-        }
-      }
-    }
+    if (currentPull > 10) { ptrDrawV94(); }
   } else {
     if (currentPull > 0 && getScrollTop() <= 0 && !refreshing) {
       currentPull = 0;
@@ -8929,7 +8920,23 @@ function onTouchEnd() {
   }
 }
 
+/* v94: перетаскивание без transition, запись стилей — раз в кадр */
+let ptrRafV94 = 0;
+const ptrArrowV94 = ptr.querySelector('i');
+function ptrDrawV94() {
+  if (ptrRafV94) return;
+  ptrRafV94 = requestAnimationFrame(() => {
+    ptrRafV94 = 0;
+    if (!pulling || refreshing) return;
+    ptr.classList.add('ptr-drag', 'visible');
+    ptr.style.transform = `translate3d(-50%, ${Math.min(currentPull, threshold + 20)}px, 0)`;
+    ptr.style.opacity = '1';
+    ptrArrowV94.style.transform = currentPull < threshold ? `rotate(${currentPull * 3}deg)` : 'rotate(180deg)';
+  });
+}
 function resetPtr() {
+  if (ptrRafV94) { cancelAnimationFrame(ptrRafV94); ptrRafV94 = 0; }
+  ptr.classList.remove('ptr-drag');
   ptr.style.transform = 'translate(-50%, -100px)';
   ptr.style.opacity = '0';
   ptr.classList.remove('visible');
@@ -8940,6 +8947,8 @@ function resetPtr() {
 
 async function triggerRefresh() {
   refreshing = true;
+  if (ptrRafV94) { cancelAnimationFrame(ptrRafV94); ptrRafV94 = 0; }
+  ptr.classList.remove('ptr-drag');
   ptr.classList.add('loading');
   const arrow = ptr.querySelector('i');
   arrow.className = 'fas fa-spinner';
@@ -9007,19 +9016,7 @@ window.addEventListener('mousemove', (e) => {
   const dy = e.clientY - startY;
   if (dy > 0 && getScrollTop() <= 0) {
     currentPull = Math.min(dy * 0.5, 100);
-    if (currentPull > 10) {
-      ptr.style.transform = `translate(-50%, ${Math.min(currentPull, threshold + 20)}px)`;
-      ptr.style.opacity = '1';
-      ptr.classList.add('visible');
-      const arrow = ptr.querySelector('i');
-      if (!refreshing) {
-        if (currentPull < threshold) {
-          arrow.style.transform = `rotate(${currentPull * 3}deg)`;
-        } else {
-          arrow.style.transform = 'rotate(180deg)';
-        }
-      }
-    }
+    if (currentPull > 10) { ptrDrawV94(); }
   }
 });
 
@@ -16392,9 +16389,9 @@ console.log('Inklo patch v36 — applied ✓');
       #chat-messages .message-row .message-bubble{
         flex:0 1 auto;min-width:0;max-width:78%;align-self:flex-start;
         touch-action:pan-y;transition:transform .18s ease;
-        will-change:transform;position:relative;
+        position:relative;
       }
-      #chat-messages .message-row .message-bubble.inklo-swipe-drag{transition:none}
+      #chat-messages .message-row .message-bubble.inklo-swipe-drag{transition:none;will-change:transform}
       #chat-messages .message-row .message-bubble.inklo-swipe-ready::after{
         content:'↩';position:absolute;right:-28px;top:50%;
         transform:translateY(-50%);font-size:20px;color:#8B6F47;
@@ -16416,7 +16413,7 @@ console.log('Inklo patch v36 — applied ✓');
         row.dataset.inkloSwipeBoundV16 = '1';
 
         let startX = 0, startY = 0, dx = 0;
-        let activePointer = null, horizontal = false, suppressClickUntil = 0;
+        let activePointer = null, horizontal = false, suppressClickUntil = 0, rafId = 0, readyState = false;
 
         row.addEventListener('pointerdown', event => {
           if (selectionMode || event.button > 0 ||
@@ -16443,16 +16440,24 @@ console.log('Inklo patch v36 — applied ✓');
             return;
           }
           dx = Math.max(-82, moveX);
-          bubble.classList.add('inklo-swipe-drag');
-          bubble.style.transform = `translateX(${dx}px)`;
-          bubble.classList.toggle('inklo-swipe-ready', dx <= -58);
           if (event.cancelable) event.preventDefault();
+          /* v94: стили пишем раз в кадр, а не на каждое событие pointermove */
+          if (!rafId) rafId = requestAnimationFrame(() => {
+            rafId = 0;
+            if (activePointer === null) return;
+            if (!bubble.classList.contains('inklo-swipe-drag')) bubble.classList.add('inklo-swipe-drag');
+            bubble.style.transform = `translate3d(${dx}px,0,0)`;
+            const ready = dx <= -58;
+            if (ready !== readyState) { readyState = ready; bubble.classList.toggle('inklo-swipe-ready', ready); }
+          });
         }, { passive: false });
 
         const finishSwipe = event => {
           if (activePointer !== event.pointerId) return;
           const shouldReply = horizontal && dx <= -68 && !selectionMode;
           activePointer = null;
+          if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+          readyState = false;
           try { if (row.hasPointerCapture(event.pointerId)) row.releasePointerCapture(event.pointerId); } catch (_) {}
           bubble.classList.remove('inklo-swipe-drag');
 
@@ -17340,9 +17345,50 @@ console.log('Inklo patch v36 — applied ✓');
     if (hadNew) box.classList.add('inklo-collapsed-v16');
     return {height, line};
   }
+  /* v94: измеряем пачкой — один пересчёт раскладки на все блоки вместо сотни (раньше на каждый пост
+     шло «записать стиль → прочитать высоту → вернуть стиль», и так после КАЖДОГО изменения DOM). */
+  function measureBatchV94(boxes) {
+    const saved = boxes.map(box => ({
+      style: box.getAttribute('style'),
+      old: box.classList.contains('inklo-collapsed-v14'),
+      nw: box.classList.contains('inklo-collapsed-v16')
+    }));
+    boxes.forEach(box => {
+      box.classList.remove('inklo-collapsed-v14', 'inklo-collapsed-v16');
+      box.style.maxHeight = 'none'; box.style.height = 'auto'; box.style.overflow = 'visible';
+      box.style.display = 'block'; box.style.webkitLineClamp = 'unset';
+    });
+    const out = new Map();
+    boxes.forEach(box => {
+      const height = box.scrollHeight;
+      const cs = getComputedStyle(box);
+      let line = parseFloat(cs.lineHeight);
+      if (!Number.isFinite(line) || cs.lineHeight === 'normal') line = (parseFloat(cs.fontSize) || 14) * 1.2;
+      out.set(box, { height, line });
+    });
+    boxes.forEach((box, i) => {
+      const s = saved[i];
+      if (s.style === null) box.removeAttribute('style'); else box.setAttribute('style', s.style);
+      if (s.old) box.classList.add('inklo-collapsed-v14');
+      if (s.nw) box.classList.add('inklo-collapsed-v16');
+    });
+    return out;
+  }
   function syncAnnotationRoot(root=document) {
     if (!root || !root.querySelectorAll) return;
+    /* v94: пересчитываем только новые/изменившиеся (по ширине и длине текста) и видимые блоки */
+    const metricsV94 = new Map(), keysV94 = new Map(), todoV94 = [];
+    root.querySelectorAll('.inklo-annotation-expand-v14, .mod-preview, .admin-feed-item .post-content').forEach(box => {
+      const w = box.clientWidth;
+      if (!w) return;
+      const key = w + '|' + (box.textContent || '').length;
+      if (box.__annKeyV94 === key) return;
+      keysV94.set(box, key); todoV94.push(box);
+    });
+    if (todoV94.length) measureBatchV94(todoV94).forEach((m, b) => metricsV94.set(b, m));
     root.querySelectorAll('.inklo-annotation-expand-v14').forEach(box => {
+      if (!metricsV94.has(box)) return;
+      box.__annKeyV94 = keysV94.get(box);
       const parent = box.parentElement;
       if (!parent) return;
       let button = [...parent.children].find(el => el.classList?.contains('inklo-expand-annotation-v14'));
@@ -17354,7 +17400,7 @@ console.log('Inklo patch v36 — applied ✓');
       }
       const isDetail = !!box.closest('#detail-container');
       const limit = isDetail ? 5 : 9;
-      const {height, line} = measureNaturalTextHeight(box);
+      const {height, line} = metricsV94.get(box);
       const shouldExpand = height > (line * limit + 2);
       box.style.setProperty('--inklo-line-limit-v16', String(limit));
       if (!shouldExpand) {
@@ -17383,10 +17429,12 @@ console.log('Inklo patch v36 — applied ✓');
     // Long previews in moderation/admin cards get the same 9-line behavior.
     root.querySelectorAll('.mod-preview,.admin-feed-item .post-content').forEach(box => {
       if (box.classList.contains('inklo-annotation-expand-v14')) return;
+      if (!metricsV94.has(box)) return;
+      box.__annKeyV94 = keysV94.get(box);
       const parent = box.parentElement; if (!parent) return;
       let button = [...parent.children].find(el => el.classList?.contains('inklo-expand-annotation-v16'));
       if (!button) { button=document.createElement('button'); button.type='button'; button.className='btn btn-sm btn-outline inklo-expand-annotation-v16'; button.style.cssText='width:auto;margin-top:6px;'; button.textContent='Развернуть'; button.hidden=true; box.insertAdjacentElement('afterend',button); }
-      const {height,line}=measureNaturalTextHeight(box); const over=height>line*9+2;
+      const {height,line}=metricsV94.get(box); const over=height>line*9+2;
       box.style.setProperty('--inklo-line-limit-v16','9');
       if (!over) { box.classList.remove('inklo-collapsed-v16'); button.hidden=true; box.dataset.expanded='0'; }
       else { const expanded=box.dataset.expanded==='1'; box.classList.toggle('inklo-collapsed-v16',!expanded); button.hidden=false; button.textContent=expanded?'Свернуть':'Развернуть'; }
@@ -17395,9 +17443,28 @@ console.log('Inklo patch v36 — applied ✓');
   }
   let annotationSyncQueued = false;
   function queueAnnotationSync() { if (annotationSyncQueued) return; annotationSyncQueued=true; requestAnimationFrame(()=>{annotationSyncQueued=false; syncAnnotationRoot(document);}); }
-  const annotationObserver = new MutationObserver(function(muts){if(!(muts.every(function(m){var e=m.target&&(m.target.nodeType===1?m.target:m.target.parentElement);return !!(e&&e.closest&&e.closest('#page-chat,#page-support,#chat-messages'));})))queueAnnotationSync();});
+  const annotationRelevantV94 = '.inklo-annotation-expand-v14,.mod-preview,.admin-feed-item';
+  const annotationObserver = new MutationObserver(function(muts){
+    /* v94: реагируем только когда реально добавились блоки с аннотациями (а не тосты, спиннеры, вкладки) */
+    const relevant = muts.some(function(m){
+      for (var i = 0; i < m.addedNodes.length; i++) {
+        var n = m.addedNodes[i];
+        if (n.nodeType !== 1) continue;
+        if ((n.matches && n.matches(annotationRelevantV94)) || (n.querySelector && n.querySelector(annotationRelevantV94))) return true;
+      }
+      return false;
+    });
+    if (!relevant) return;
+    if(!(muts.every(function(m){var e=m.target&&(m.target.nodeType===1?m.target:m.target.parentElement);return !!(e&&e.closest&&e.closest('#page-chat,#page-support,#chat-messages'));})))queueAnnotationSync();});
   annotationObserver.observe(document.body,{childList:true,subtree:true});
-  window.addEventListener('resize',queueAnnotationSync);
+  window.__inkloQueueAnnotationsV94 = queueAnnotationSync;
+  let annResizeTimerV94 = 0, annLastWV94 = window.innerWidth;
+  window.addEventListener('resize', function(){
+    /* высота окна меняется при открытии клавиатуры — пересчёт нужен только если изменилась ширина */
+    if (window.innerWidth === annLastWV94) return;
+    annLastWV94 = window.innerWidth;
+    clearTimeout(annResizeTimerV94); annResizeTimerV94 = setTimeout(queueAnnotationSync, 200);
+  });
   queueAnnotationSync();
 
   // Recommendations use the user's read/favourite/rated books' tags, popular
@@ -19895,8 +19962,6 @@ html,body,#app{touch-action:manipulation}
 .page{animation:inklo-page-in .08s ease-out!important}
 @keyframes inklo-page-in{from{opacity:.6}to{opacity:1}}
 .modal-overlay{transition:opacity .12s ease!important}
-#drawer{transition:left .2s cubic-bezier(.4,0,.2,1)!important}
-#drawer-overlay{transition:opacity .2s ease!important}
 .toast{transition:all .2s ease!important}
 </style>
 <style id="inklo-chat-calendar-v1">
@@ -20598,7 +20663,16 @@ html,body,#app{touch-action:manipulation}
     schedule();
     new MutationObserver(function(muts){if(!(muts.every(function(m){var e=m.target&&(m.target.nodeType===1?m.target:m.target.parentElement);return !!(e&&e.closest&&e.closest('#page-chat,#page-support,#chat-messages'));})))schedule();}).observe(document.body,{childList:true,subtree:true});
     const app=document.getElementById('app');
-    if(app)new MutationObserver(()=>{syncBars();schedule();}).observe(app,{attributes:true,subtree:true,attributeFilter:['class','data-inklo-theme','data-inklo-background']});
+    if(app)new MutationObserver((muts)=>{
+      /* v94: интересны только смена страницы/шапки/темы, а не любой класс внутри приложения (лайки, вкладки, свайпы…) */
+      let page=false,other=false;
+      for(const m of muts){
+        const t=m.target;
+        if(m.attributeName!=='class'||t===app||(t.classList&&(t.classList.contains('page')||t.classList.contains('chat-header')))){page=true;break;}
+        other=true;
+      }
+      if(page){syncBars();schedule();}
+    }).observe(app,{attributes:true,subtree:true,attributeFilter:['class','data-inklo-theme','data-inklo-background']});
     const m=document.getElementById('chat-messages');
     if(m)new MutationObserver(schedule).observe(m,{attributes:true,attributeFilter:['style','class','data-inklo-background']});
     window.addEventListener('pageshow',schedule);
@@ -21088,6 +21162,11 @@ html:root:root .group-member-item .avatar .online-dot{width:8px!important;height
   align-self:center;
 }
 
+/* v94: рост поля ввода средствами CSS (без JS-пересчёта раскладки на каждую букву) */
+@supports (field-sizing:content){
+  .chat-input-row textarea{field-sizing:content;height:auto!important;min-height:41px;max-height:120px;}
+}
+
 /* 5. Кнопки «лайк» и «избранное» в публикации: Safari на iPhone красит <button> в системный синий */
 html .detail-actions button.like-btn,
 html .detail-actions button.favorite-btn{
@@ -21096,37 +21175,100 @@ html .detail-actions button.favorite-btn{
 html .detail-actions button.like-btn.liked{color:#e74c3c;}
 html .detail-actions button.favorite-btn.favorited{color:#f1c40f;}
 
-/* 4. Боковая панель: анимация через transform (GPU) вместо left (перерасчёт раскладки на каждом кадре) */
-html #drawer{
-  left:0!important;transform:translate3d(-105%,0,0);visibility:hidden;will-change:transform;
-  transition:transform .22s cubic-bezier(.4,0,.2,1),visibility 0s linear .22s!important;
-}
-html #drawer.open{transform:translate3d(0,0,0);visibility:visible;transition:transform .22s cubic-bezier(.4,0,.2,1),visibility 0s!important;}
-html #drawer-overlay{
-  display:block!important;opacity:0;visibility:hidden;pointer-events:none;
-  transition:opacity .22s ease,visibility 0s linear .22s!important;
-}
-html #drawer-overlay.open{opacity:1;visibility:visible;pointer-events:auto;transition:opacity .22s ease,visibility 0s!important;}
-/* на сенсорных экранах :hover «залипает» после тапа и сдвигает пункты меню (перерасчёт раскладки) */
+/* 4. Боковая панель — правила теперь в основном CSS (в начале файла) */
 @media (hover:none){
   #drawer .drawer-item:hover,#drawer .drawer-user:hover{background:transparent;padding-left:0;}
 }
 
-/* 4. Android: убираем самые тяжёлые для отрисовки эффекты */
-html.inklo-android *,html.inklo-android *::before,html.inklo-android *::after{
-  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
-}
-html.inklo-android #bottom-nav,
-html.inklo-android #app.chat-mode #bottom-nav{background:#fff!important;box-shadow:0 3px 12px rgba(92,64,51,.18)!important;}
-html.inklo-android .comments-section .add-comment{background:#fff!important;}
-html.inklo-android .media-viewer{background:rgba(20,15,10,.96)!important;}
-html.inklo-android .companion-pet-img{filter:none!important;}
-html.inklo-android #app .chat-input-wrap .chat-input-row,
-html.inklo-android #app.chat-mode #page-chat .chat-input-wrap .chat-input-row{
-  background:#fff!important;box-shadow:0 2px 10px rgba(60,40,25,.16)!important;
-}
-/* Android: длинная лента не рисуется целиком — браузер пропускает посты за пределами экрана */
-html.inklo-android #feed-list .post-item,
-html.inklo-android #profile-posts-container .post-item{content-visibility:auto;contain-intrinsic-size:auto 320px;}
-html.inklo-android .page{animation:none!important;}
 </style>
+
+<style id="inklo-v94-import-chapter">
+#chapter-editor-container .editor-toolbar{align-items:center;flex-wrap:nowrap;gap:6px;}
+#chapter-editor-container .editor-toolbar button[data-format]{flex:0 0 auto;padding:6px 10px;}
+#chapter-editor-container .editor-toolbar #inklo-import-chapter-btn{
+  margin-left:auto;flex:0 0 auto;width:auto;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;
+  background:transparent;border:1.5px solid #6c584c;color:#6c584c;padding:5px 11px;font-size:12px;font-weight:600;border-radius:8px;
+}
+#chapter-editor-container .editor-toolbar #inklo-import-chapter-btn:active{background:#6c584c;color:#fff;}
+#chapter-editor-container .editor-toolbar #inklo-import-chapter-btn:disabled{opacity:.6;}
+@media (max-width:370px){
+  #chapter-editor-container .editor-toolbar{gap:4px;}
+  #chapter-editor-container .editor-toolbar button[data-format]{padding:6px 8px;}
+  #chapter-editor-container .editor-toolbar #inklo-import-chapter-btn{padding:5px 8px;}
+}
+</style>
+<script id="inklo-v94-import-chapter-js">
+/* v94: «Импорт главы» — те же форматы и чтение файла, что у «Импорта книги» (TXT / MD / DOCX, UTF-8 и windows-1251) */
+(function(){
+  const btn = document.getElementById('inklo-import-chapter-btn');
+  const input = document.getElementById('inklo-import-chapter-input');
+  if (!btn || !input) return;
+  const label = btn.innerHTML;
+  btn.addEventListener('click', () => { input.value = ''; input.click(); });
+  async function readDocx(file) {
+    if (!window.JSZip) {
+      await new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js';
+        script.onload = resolve; script.onerror = () => reject(new Error('Не удалось загрузить модуль чтения DOCX. Проверьте интернет.'));
+        document.head.appendChild(script);
+      });
+    }
+    const zip = await window.JSZip.loadAsync(file);
+    const xml = await zip.file('word/document.xml')?.async('text');
+    if (!xml) throw new Error('В DOCX не найден текст документа');
+    const ns = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+    const doc = new DOMParser().parseFromString(xml, 'application/xml');
+    return [...doc.getElementsByTagNameNS(ns, 'p')].map(p => [...p.getElementsByTagNameNS(ns, 't')].map(t => t.textContent || '').join('')).join('\n');
+  }
+  async function readText(file) {
+    if (/\.docx$/i.test(file.name)) return readDocx(file);
+    const bytes = await file.arrayBuffer();
+    try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes); }
+    catch (_) { return new TextDecoder('windows-1251').decode(bytes); }
+  }
+  input.addEventListener('change', async () => {
+    const file = input.files && input.files[0];
+    if (!file) return;
+    const editor = document.getElementById('chapter-content');
+    const titleInput = document.getElementById('chapter-title-input');
+    btn.disabled = true; btn.textContent = 'Импортируем…';
+    try {
+      if (!editor || typeof currentChapterId === 'undefined' || !currentChapterId) throw new Error('Сначала откройте главу.');
+      const raw = String(await readText(file) || '').replace(/^﻿/, '').replace(/\r\n?/g, '\n');
+      let lines = raw.split('\n');
+      if (!raw.trim()) throw new Error('В файле нет текста');
+      if ((editor.innerText || '').trim() && !window.confirm('Заменить текст главы импортированным?')) return;
+      /* заголовок «Глава…/Пролог/Эпилог» в первой строке становится названием главы, если оно ещё пустое */
+      const firstIdx = lines.findIndex(l => l.trim());
+      if (firstIdx >= 0 && titleInput && !titleInput.value.trim() &&
+          /^\s*(?:Глава(?=$|[\s:№.!?—–-]).*|Пролог(?:\s*[:—–-].*)?|Эпилог(?:\s*[:—–-].*)?)\s*$/i.test(lines[firstIdx])) {
+        titleInput.value = lines[firstIdx].trim();
+        lines = lines.slice(firstIdx + 1);
+      }
+      editor.innerHTML = lines.map(line => line.trim() ? `<p>${escapeHtml(line)}</p>` : '').join('');
+      editor.dispatchEvent(new Event('input', { bubbles: true }));
+      if (typeof updateChapterWordCount === 'function') updateChapterWordCount();
+      showToast('Текст главы импортирован. Нажмите «Сохранить».', 'success', 3500);
+    } catch (error) {
+      console.error('Inklo v94 chapter import failed:', error);
+      showToast('Не удалось импортировать главу: ' + (error && error.message || 'ошибка'), 'error', 6500);
+    } finally {
+      btn.disabled = false; btn.innerHTML = label; input.value = '';
+    }
+  });
+})();
+</script>
+<script id="inklo-v94-misc">
+/* v94: после смены страницы досчитываем блоки аннотаций, которые были скрыты в момент отрисовки */
+(function(){
+  try {
+    const base = showPage;
+    showPage = function(...args){
+      const r = base.apply(this, args);
+      setTimeout(function(){ try { window.__inkloQueueAnnotationsV94 && window.__inkloQueueAnnotationsV94(); } catch(_){} }, 120);
+      return r;
+    };
+  } catch(e) { console.warn('v94 showPage wrap failed', e); }
+})();
+</script>
