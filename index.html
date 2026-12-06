@@ -11,7 +11,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content" />
 <script>(function(){try{if(/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)){var m=document.querySelector('meta[name="viewport"]');m.setAttribute('content',m.getAttribute('content').replace(/,\s*interactive-widget=[^,]*/,''));}}catch(e){}})();</script>
 <meta name="theme-color" content="#6c584c">
-<meta name="inklo-build" content="v86-20261206">
 <title>Inklo</title>
 <script id="inklo-v80-ios-insets">
 (function(){
@@ -19,44 +18,7 @@
     var ua=navigator.userAgent||'';
     var ios=/iPhone|iPad|iPod/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
     var standalone=window.navigator.standalone===true||(window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches);
-    if(!ios||!standalone) return;
-    function probe(){
-      var d=document.createElement('div');
-      d.style.cssText='position:fixed;left:-9999px;top:0;visibility:hidden;padding-top:env(safe-area-inset-top,0px);';
-      document.documentElement.appendChild(d);
-      var t=parseFloat(getComputedStyle(d).paddingTop)||0;d.remove();return t;
-    }
-    document.documentElement.classList.add('inklo-ios-standalone');
-    var shortCount=0;
-    function hint(){
-      try{
-        var k='inkloReinstallHintV86',last=+localStorage.getItem(k)||0;
-        if(Date.now()-last<86400000) return;
-        if(typeof showToast!=='function') return;
-        localStorage.setItem(k,String(Date.now()));
-        showToast('Чтобы убрать белую полосу снизу: удалите иконку Inklo с экрана «Домой» и добавьте заново через Safari (Поделиться → На экран «Домой»).','info',12000);
-      }catch(_){}
-    }
-    function apply(){
-      var root=document.documentElement,top=probe();
-      var sh=Math.max(screen.width,screen.height);
-      var portrait=window.innerHeight>window.innerWidth;
-      var typing=document.activeElement&&/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName||'');
-      /* страница короче экрана при прозрачной строке состояния (баг iOS): свою нижнюю полосу не рисуем */
-      var broken=!!(portrait&&!typing&&top>0&&(sh-window.innerHeight)>=20);
-      root.style.removeProperty('--ibar-ti');
-      if(broken) root.style.setProperty('--ibar-bi','0px'); else root.style.removeProperty('--ibar-bi');
-      root.setAttribute('data-inklo-ios-frame',broken?'short':'full');
-      if(broken){shortCount++;if(shortCount===3)hint();}else shortCount=0;
-    }
-    window.inkloApplyIosInsets=apply;
-    apply();
-    [100,300,800,1500,3000,6000].forEach(function(ms){setTimeout(apply,ms);});
-    setInterval(apply,3000);
-    window.addEventListener('resize',apply);
-    window.addEventListener('orientationchange',function(){setTimeout(apply,300);});
-    window.addEventListener('pageshow',function(){setTimeout(apply,50);});
-    document.addEventListener('visibilitychange',function(){if(!document.hidden)setTimeout(apply,80);});
+    if(ios&&standalone) document.documentElement.classList.add('inklo-ios-standalone');
   }catch(e){}
 })();
 </script>
@@ -19655,114 +19617,7 @@ console.log('Inklo patch v36 — applied ✓');
 })();
 </script>
 
-<script id="inklo-v81-diag-js">
-(function(){
-  'use strict';
-  var BUILD=(document.querySelector('meta[name="inklo-build"]')||{}).content||'?';
-  /* 1. Устаревшая копия на экране «Домой»: один раз за сессию сверяем версию с сервером */
-  try{
-    var tg=window.Telegram&&window.Telegram.WebApp;
-    if(!(tg&&tg.initData)&&/^https?:/.test(location.protocol)&&!sessionStorage.getItem('inkloBuildCheckV81')){
-      sessionStorage.setItem('inkloBuildCheckV81','1');
-      fetch(location.pathname+'?cb='+Date.now(),{cache:'no-store'}).then(function(r){return r.text();}).then(function(h){
-        var m=h.match(/name="inklo-build" content="([^"]+)"/);
-        if(m&&m[1]!==BUILD) location.replace(location.pathname+'?b='+encodeURIComponent(m[1]));
-      }).catch(function(){});
-    }
-  }catch(_){}
-  /* 2. Диагностика: удерживать логотип в шапке ~1,5 секунды */
-  function box(unit){var d=document.createElement('div');d.style.cssText='position:fixed;left:-9999px;top:0;width:1px;visibility:hidden;height:'+unit;document.documentElement.appendChild(d);var h=d.getBoundingClientRect().height;d.remove();return Math.round(h);}
-  function env(){var d=document.createElement('div');d.style.cssText='position:fixed;left:-9999px;top:0;visibility:hidden;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px) 0;';document.documentElement.appendChild(d);var c=getComputedStyle(d);var r=[parseFloat(c.paddingTop)||0,parseFloat(c.paddingBottom)||0];d.remove();return r;}
-  function show(){
-    try{
-      var vv=window.visualViewport,app=document.getElementById('app'),r=app?app.getBoundingClientRect():{top:0,bottom:0,height:0},e=env();
-      var cs=getComputedStyle(document.documentElement);
-      var lines=[
-        'Inklo '+BUILD,
-        'standalone: '+(window.navigator.standalone===true)+' / display-mode: '+(window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches),
-        'window: '+innerWidth+'x'+innerHeight+'  screen: '+screen.width+'x'+screen.height,
-        'visualViewport: '+(vv?Math.round(vv.width)+'x'+Math.round(vv.height)+' top '+Math.round(vv.offsetTop):'-'),
-        'vh '+box('100vh')+'  svh '+box('100svh')+'  lvh '+box('100lvh')+'  dvh '+box('100dvh'),
-        'safe-area top/bottom: '+e[0]+' / '+e[1],
-        '--ibar-ti: '+cs.getPropertyValue('--ibar-ti').trim()+'  --ibar-bi: '+cs.getPropertyValue('--ibar-bi').trim(),
-        '#app: top '+Math.round(r.top)+'  bottom '+Math.round(r.bottom)+'  h '+Math.round(r.height),
-        'status bar: '+((document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]')||{}).content||'-'),
-        'frame: '+(document.documentElement.getAttribute('data-inklo-ios-frame')||'-'),
-        'inline app style: '+(app?(app.getAttribute('style')||'-'):'-'),
-        (navigator.userAgent||'').replace(/Mozilla\/5.0 /,'').slice(0,90)
-      ];
-      var o=document.getElementById('inklo-diag-v81');if(o)o.remove();
-      o=document.createElement('div');o.id='inklo-diag-v81';
-      o.style.cssText='position:fixed;left:10px;right:10px;top:70px;z-index:2147483647;background:#fff;color:#222;border:2px solid #6c584c;border-radius:12px;padding:12px;font:12px/1.45 monospace;white-space:pre-wrap;word-break:break-all;box-shadow:0 8px 30px rgba(0,0,0,.35)';
-      o.textContent=lines.join('\n')+'\n\n(нажмите, чтобы закрыть)';
-      var bars=document.getElementById('inklo-diag-bars-v81');if(bars)bars.remove();
-      bars=document.createElement('div');bars.id='inklo-diag-bars-v81';
-      function bar(top,color){var b=document.createElement('div');b.style.cssText='position:fixed;left:0;right:0;height:10px;pointer-events:none;z-index:2147483646;top:'+top+';background:'+color;bars.appendChild(b);}
-      bar('calc(100dvh - 10px)','#0066ff');      /* синяя  = dvh */
-      bar('calc(100lvh - 10px)','#00b050');      /* зелёная = lvh */
-      bar('calc(100vh - 10px)','#ff8c00');       /* оранжевая = vh */
-      bar((screen.height-10)+'px','#ff00ff');    /* розовая = высота экрана */
-      bar((innerHeight-10)+'px','#e00000');      /* красная = innerHeight */
-      document.body.appendChild(bars);
-      o.textContent+='\nЛинии у низа: красная=innerHeight, синяя=dvh, зелёная=lvh, оранжевая=vh, розовая=экран. Какие из них видны?';
-      o.addEventListener('click',function(){o.remove();bars.remove();});
-      document.body.appendChild(o);
-    }catch(err){alert('diag error: '+err);}
-  }
-  window.inkloShowDiagV81=show;
-  var timer=null;
-  function start(ev){var el=ev.target&&ev.target.closest&&ev.target.closest('#header');if(!el)return;clearTimeout(timer);timer=setTimeout(show,1200);}
-  function stop(){clearTimeout(timer);}
-  document.addEventListener('touchstart',start,{passive:true});
-  document.addEventListener('mousedown',start);
-  ['touchend','touchmove','touchcancel','mouseup','mouseleave'].forEach(function(n){document.addEventListener(n,stop,{passive:true});});
-})();
-</script>
 
-<script id="inklo-v83-launch-kick">
-(function(){
-  'use strict';
-  /* iOS (экран «Домой») на запуске считает область страницы неверно и исправляется только после касания/клавиатуры.
-     Принудительно пересчитываем: сброс прокрутки + «встряска» viewport + событие resize. */
-  var ua=navigator.userAgent||'';
-  var ios=/iPhone|iPad|iPod/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-  if(!ios) return;
-  var tg=window.Telegram&&window.Telegram.WebApp;
-  if(tg&&tg.initData) return;
-  var busy=false;
-  function kick(){
-    return; /* v85: встряска отключена */
-    if(busy) return; busy=true;
-    try{
-      window.scrollTo(0,0);document.documentElement.scrollTop=0;document.body.scrollTop=0;
-      var m=document.querySelector('meta[name="viewport"]');
-      if(m){
-        var orig=m.getAttribute('content');
-        m.setAttribute('content',orig+', minimum-scale=1.0');
-        setTimeout(function(){try{m.setAttribute('content',orig);}catch(_){}
-          try{window.dispatchEvent(new Event('resize'));}catch(_){}
-          try{window.scrollTo(0,0);}catch(_){}
-          busy=false;},60);
-      }else{try{window.dispatchEvent(new Event('resize'));}catch(_){}busy=false;}
-    }catch(_){busy=false;}
-  }
-  window.inkloKickViewport=kick;
-  [0,150,500,1200,2500].forEach(function(ms){setTimeout(kick,ms);});
-  window.addEventListener('load',function(){setTimeout(kick,50);});
-  window.addEventListener('pageshow',function(){setTimeout(kick,50);});
-  document.addEventListener('visibilitychange',function(){if(!document.hidden)setTimeout(kick,80);});
-  window.addEventListener('focus',function(){setTimeout(kick,80);});
-  var first=function(){document.removeEventListener('touchstart',first,true);setTimeout(kick,30);};
-  document.addEventListener('touchstart',first,true);
-  /* диагностика: 5 быстрых касаний по шапке (долгое нажатие на iOS вызывает выделение) */
-  var taps=[];
-  document.addEventListener('touchend',function(e){
-    var h=e.target&&e.target.closest&&e.target.closest('#header');if(!h)return;
-    var now=Date.now();taps=taps.filter(function(x){return now-x<2500;});taps.push(now);
-    if(taps.length>=5){taps=[];try{window.inkloShowDiagV81&&window.inkloShowDiagV81();}catch(_){}}
-  },{passive:true});
-})();
-</script>
 </body>
 
 
@@ -20633,8 +20488,8 @@ html,body,#app{touch-action:manipulation}
   });
 </script>
 
-<style id="inklo-v86-ios-root">
-html.inklo-ios-standalone, html.inklo-ios-standalone body { height: 100vh !important; }
+<style id="inklo-v87-ios-fullscreen">
+html.inklo-ios-standalone #inklo-bottom-strip { display: none !important; }
 </style>
 <style id="inklo-v83-header-nosel">
 #header,#header *{-webkit-touch-callout:none!important;-webkit-user-select:none!important;user-select:none!important;}
