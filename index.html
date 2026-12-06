@@ -11,7 +11,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content" />
 <script>(function(){try{if(/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)){var m=document.querySelector('meta[name="viewport"]');m.setAttribute('content',m.getAttribute('content').replace(/,\s*interactive-widget=[^,]*/,''));}}catch(e){}})();</script>
 <meta name="theme-color" content="#6c584c">
-<meta name="inklo-build" content="v91-20261206">
+<meta name="inklo-build" content="v92-20261206">
 <title>Inklo</title>
 <script id="inklo-v80-ios-insets">
 (function(){
@@ -22,6 +22,22 @@
     if(ios&&standalone) document.documentElement.classList.add('inklo-ios-standalone');
   }catch(e){}
 })();
+</script>
+<script id="inklo-v92-autoupdate">
+/* Если iPhone/Android держит старую копию страницы — один раз подтягиваем свежую. */
+(function(){try{
+  if(location.protocol==='file:')return;
+  var m=document.querySelector('meta[name="inklo-build"]');var cur=m&&m.content;if(!cur)return;
+  fetch(location.pathname+'?_nc='+Date.now(),{cache:'no-store',credentials:'same-origin'})
+    .then(function(r){return r.ok?r.text():'';})
+    .then(function(t){
+      var x=t.match(/name="inklo-build"\s+content="([^"]+)"/);
+      if(!x||x[1]===cur)return;
+      var k='inkloAutoUpd';if(sessionStorage.getItem(k)===x[1])return;
+      sessionStorage.setItem(k,x[1]);
+      var u=new URL(location.href);u.searchParams.set('_v',x[1]);location.replace(u.toString());
+    }).catch(function(){});
+}catch(e){}})();
 </script>
 <script id="inklo-v91-ce-shim">
 (function(){
@@ -20948,6 +20964,30 @@ html.inklo-ios-standalone #app.chat-mode.inklo-kbd-v53 #page-support.active{bott
   html:not(.inklo-ios-standalone) #app #page-chat.active .chat-header-avatar,
   html:not(.inklo-ios-standalone) #app #page-support.active .chat-header-avatar{
     flex:0 0 46px!important;width:46px!important;height:46px!important;min-width:46px!important;min-height:46px!important;font-size:18px!important;
+  }
+}
+</style>
+
+<style id="inklo-v92-fixes">
+/* Одна высота и одно скругление для главной шапки и шапки чата */
+:root{--inklo-head-h:66px;--inklo-head-r:20px;--inklo-av:46px;}
+html.inklo-ios-standalone{--inklo-head-h:56px;}
+@media (max-width:499px){
+  html:root:root #header{
+    box-sizing:border-box!important;height:var(--inklo-head-h)!important;min-height:var(--inklo-head-h)!important;
+    padding-top:0!important;padding-bottom:0!important;align-items:center!important;
+    border-radius:0 0 var(--inklo-head-r) var(--inklo-head-r)!important;
+  }
+  html:root:root #app #page-chat.active > .chat-header,
+  html:root:root #app #page-support.active > .chat-header{
+    box-sizing:border-box!important;height:var(--inklo-head-h)!important;min-height:var(--inklo-head-h)!important;
+    padding:0 12px!important;align-items:center!important;
+    border-radius:0 0 var(--inklo-head-r) var(--inklo-head-r)!important;
+  }
+  html:root:root #app #page-chat.active .chat-header-avatar,
+  html:root:root #app #page-support.active .chat-header-avatar{
+    flex:0 0 var(--inklo-av)!important;width:var(--inklo-av)!important;height:var(--inklo-av)!important;
+    min-width:var(--inklo-av)!important;min-height:var(--inklo-av)!important;
   }
 }
 </style>
