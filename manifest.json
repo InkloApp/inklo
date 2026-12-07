@@ -6,8 +6,8 @@
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#ffffff",
-  "theme_color": "#6c584c",
+  "background_color": "#6c584c",
+  "theme_color": "#ffffff",
   "icons": [
     {
       "src": "https://ilmdaesjbjjqbwrvwvne.supabase.co/storage/v1/object/public/logos/icon.png",
