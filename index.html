@@ -2774,7 +2774,7 @@ function showSplashScreenSync() { const splash = document.getElementById('splash
 function updateSplashText(name) { const text = document.getElementById('splash-text'); if (!text) return; text.textContent = (name && name.trim()) ? `С возвращением, ${name.trim()}!` : 'С возвращением!'; requestAnimationFrame(() => text.classList.add('visible')); splashTextShownAt = Date.now(); }
 async function hideSplashScreen() { const splash = document.getElementById('splash-screen'); if (!splash) return; const waitMore = Math.max(0, SPLASH_MIN_DURATION - (Date.now() - splashShownAt)); if (waitMore > 0) await new Promise(r => setTimeout(r, waitMore)); if (splashTextShownAt) { const TEXT_MIN_VISIBLE = 1400; const textWait = Math.max(0, TEXT_MIN_VISIBLE - (Date.now() - splashTextShownAt)); if (textWait > 0) await new Promise(r => setTimeout(r, textWait)); } splash.classList.add('fade-out'); setTimeout(() => splash.classList.remove('active'), 500); }
 
-let eggResolve = null, eggClicks = 0; const EGG_TARGET = 20;
+let eggResolve = null, eggClicks = 0; const EGG_TARGET = 25;
 function showEggSplash() { return new Promise((resolve) => { eggResolve = resolve; eggClicks = 0; document.getElementById('egg-img').src = EGG_IMAGE; document.getElementById('egg-hint').style.display = 'block'; document.getElementById('egg-name-block').classList.remove('active'); document.getElementById('egg-name-input').value = ''; document.getElementById('egg-name-done').disabled = true; document.getElementById('egg-splash').classList.add('active'); }); }
 document.getElementById('egg-img').addEventListener('click', () => { eggClicks++; if (eggClicks >= EGG_TARGET) { document.getElementById('egg-img').src = COMPANION_IMAGES.happy; document.getElementById('egg-hint').style.display = 'none'; document.getElementById('egg-name-block').classList.add('active'); document.getElementById('egg-name-input').focus(); } });
 document.getElementById('egg-name-input').addEventListener('input', function() { document.getElementById('egg-name-done').disabled = !this.value.trim(); });
@@ -6721,6 +6721,8 @@ _style.textContent = `
 img,video{pointer-events:none!important}
 
 /* Только те, где есть клик-хендлер */
+#egg-img,
+.egg-img,
 .post-image[data-media],
 .detail-cover,
 .book-detail-cover-side,
