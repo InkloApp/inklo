@@ -2732,6 +2732,27 @@ document.getElementById('metrics-back').addEventListener('click', () => goBack('
 let isSignUp = false;
 function setAuthMode(mode) { isSignUp = (mode === 'signup'); document.getElementById('auth-title').textContent = isSignUp ? 'Создайте аккаунт' : 'С возвращением'; document.getElementById('auth-submit').textContent = isSignUp ? 'Зарегистрироваться' : 'Войти'; document.getElementById('auth-toggle').textContent = isSignUp ? 'Уже есть аккаунт? Войти' : 'Нет аккаунта? Создать'; document.getElementById('auth-error').style.display = 'none'; document.getElementById('auth-info').style.display = 'none'; document.getElementById('register-checks').style.display = isSignUp ? 'block' : 'none'; document.getElementById('auth-password-confirm-wrap').style.display = isSignUp ? 'block' : 'none'; document.getElementById('auth-warn').style.display = isSignUp ? 'flex' : 'none'; }
 function getRussianErrorMessage(error) { if (!error) return 'Неизвестная ошибка'; const msg = error.message || error; if (msg.includes('Invalid login credentials')) return 'Неверный email или пароль'; if (msg.includes('Email not confirmed')) return 'Email не подтверждён. Проверьте почту.'; if (msg.includes('User already registered')) return 'Пользователь уже зарегистрирован'; if (msg.includes('Password should be at least 6')) return 'Пароль должен быть не менее 6 символов'; if (msg.includes('rate limit')) return 'Слишком много попыток'; return msg; }
+function showAuthErrorSmart(error) {
+  const errorEl = document.getElementById('auth-error');
+  const raw = String((error && error.message) || error || '');
+  const linkStyle = 'color:#8B6F47;font-weight:700;text-decoration:underline;cursor:pointer;';
+  errorEl.style.display = 'block';
+  if (!isSignUp && /Invalid login credentials/i.test(raw)) {
+    errorEl.innerHTML = 'Пользователь не найден или неверный пароль.<br><span id="auth-go-signup" style="' + linkStyle + '">Создать аккаунт</span>';
+    document.getElementById('auth-go-signup').onclick = () => {
+      const pw = document.getElementById('auth-password').value;
+      setAuthMode('signup');
+      document.getElementById('auth-password-confirm').value = pw;
+    };
+    return;
+  }
+  if (isSignUp && /already registered/i.test(raw)) {
+    errorEl.innerHTML = 'Такой пользователь уже есть.<br><span id="auth-go-login" style="' + linkStyle + '">Войти</span>';
+    document.getElementById('auth-go-login').onclick = () => setAuthMode('login');
+    return;
+  }
+  errorEl.textContent = getRussianErrorMessage(error);
+}
 async function handleAuthSubmit() {
   const email = document.getElementById('auth-email').value.trim(); const password = document.getElementById('auth-password').value.trim();
   if (!email || !password) return showToast('Заполните все поля', 'error');
@@ -2740,7 +2761,7 @@ async function handleAuthSubmit() {
   if (isSignUp) { const pass2 = document.getElementById('auth-password-confirm').value.trim(); if (password !== pass2) { errorEl.textContent = 'Пароли не совпадают'; errorEl.style.display = 'block'; return; } if (password.length < 6) { errorEl.textContent = 'Пароль должен быть не менее 6 символов'; errorEl.style.display = 'block'; return; } if (!document.getElementById('agree-terms').checked || !document.getElementById('agree-privacy').checked) { errorEl.textContent = 'Необходимо согласиться с Соглашением и Политикой'; errorEl.style.display = 'block'; return; } registrationInProgress = true; }
   try {
     let result; if (isSignUp) result = await supabase.auth.signUp({ email, password }); else result = await supabase.auth.signInWithPassword({ email, password });
-    if (result.error) { errorEl.textContent = getRussianErrorMessage(result.error); errorEl.style.display = 'block'; registrationInProgress = false; return; }
+    if (result.error) { showAuthErrorSmart(result.error); registrationInProgress = false; return; }
     if (isSignUp && !result.data.session) { infoEl.textContent = 'Регистрация успешна! Проверьте почту ' + email; infoEl.style.display = 'block'; registrationInProgress = false; setAuthMode('login'); return; }
     const session = result.data.session;
     if (session) {
@@ -2752,7 +2773,7 @@ async function handleAuthSubmit() {
         companionState = null; await enterApp({ skipSplash: true }); registrationInProgress = false;
       } else { registrationInProgress = false; await enterApp(); }
     }
-  } catch (err) { errorEl.textContent = getRussianErrorMessage(err); errorEl.style.display = 'block'; registrationInProgress = false; }
+  } catch (err) { showAuthErrorSmart(err); registrationInProgress = false; }
 }
 
 document.getElementById('auth-submit').onclick = handleAuthSubmit;
