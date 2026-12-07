@@ -11,7 +11,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content" />
 <script>(function(){try{if(/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)){var m=document.querySelector('meta[name="viewport"]');m.setAttribute('content',m.getAttribute('content').replace(/,\s*interactive-widget=[^,]*/,''));}}catch(e){}})();</script>
 <meta name="theme-color" content="#6c584c">
-<meta name="inklo-build" content="v94-20261206">
+<meta name="inklo-build" content="v95-20261207b">
 <title>Inklo</title>
 <script id="inklo-v93-platform">(function(){try{window.__inkloFieldSizingV94=!!(window.CSS&&CSS.supports&&CSS.supports("field-sizing","content"));var ua=navigator.userAgent||"";if(/Android/i.test(ua))document.documentElement.classList.add("inklo-android");}catch(e){}})();</script>
 <script id="inklo-v80-ios-insets">
@@ -416,7 +416,7 @@
   .hide-tabs #bottom-nav { display:none; }
   .hide-tabs #main-content { padding-bottom:0; }
   .hide-header #header { display:none; }
-  .scroll-top-btn { position: fixed; bottom: 146px; right: 24px; width: 48px; height: 48px; border-radius: 24px; background: #8B6F47; color: #fff; font-size: 20px; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 12px rgba(0,0,0,0.15); cursor: pointer; z-index: 39; border: none; opacity: 0; pointer-events: none; transform: translateY(10px); transition: opacity 0.25s ease, transform 0.25s ease, background 0.2s; }
+  .scroll-top-btn { position: fixed; bottom: 146px; right: 24px; width: 48px; height: 48px; border-radius: 24px; background: #6c584c; color: #fff; font-size: 20px; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 12px rgba(0,0,0,0.15); cursor: pointer; z-index: 39; border: none; opacity: 0; pointer-events: none; transform: translateY(10px); transition: opacity 0.25s ease, transform 0.25s ease, background 0.2s; }
   .scroll-top-btn.show { opacity: 1; pointer-events: auto; transform: translateY(0); }
   .scroll-top-btn:hover { background: #6c584c; }
   .hide-tabs .scroll-top-btn { display: none !important; }
@@ -2591,6 +2591,7 @@ function showPage(pageId, force, opts = {}) {
 }
 function goBack(fallback = 'home') { const prev = navStack.length ? navStack.pop() : fallback; showPage(prev, true, { fromBack: true, noHistory: true }); }
 window.addEventListener('popstate', async () => {
+  try { if (window.__inkloPopstateGuard && window.__inkloPopstateGuard()) return; } catch (_) {}
   // Вложенные окна компаньона закрываются по одному, прежде чем навигация сменит страницу.
   const belongingsModal = document.getElementById('companion-belongings-modal');
   const itemDetailLayer = belongingsModal?.querySelector('.companion-item-detail-layer.visible');
@@ -21270,5 +21271,115 @@ html .detail-actions button.favorite-btn.favorited{color:#f1c40f;}
       return r;
     };
   } catch(e) { console.warn('v94 showPage wrap failed', e); }
+})();
+</script>
+
+<style id="inklo-v95-fixes">
+/* v95-1. Android: нижняя системная полоса вне чата всегда белая (в чате — цвет темы чата, как верхняя) */
+html.inklo-android:not(:has(#app.chat-mode)){--ibar-bottom:#ffffff!important;}
+html.inklo-android:not(:has(#app.chat-mode)) #inklo-bottom-strip{background:#ffffff!important;}
+/* v95-3. Официальный пост: «Редактировать» и «Жалоба» не показываем вне раздела «Администратор» (в том числе пока идёт проверка) */
+#detail-container[data-inklo-official="1"] #detail-edit-btn,
+#detail-container[data-inklo-official="1"] #detail-report-btn,
+#detail-container[data-inklo-official="1"] #detail-delete-btn,
+#detail-container[data-inklo-official="pending"] #detail-edit-btn,
+#detail-container[data-inklo-official="pending"] #detail-report-btn,
+#detail-container[data-inklo-official="pending"] #detail-delete-btn{display:none!important;}
+/* v95-5. Кнопка «Наверх»: один и тот же коричневый цвет всегда (без смены после нажатия) */
+html .scroll-top-btn,html .scroll-top-btn:hover,html .scroll-top-btn:active,html .scroll-top-btn:focus{background:#6c584c!important;background-color:#6c584c!important;color:#fff!important;}
+</style>
+<script id="inklo-v95-fixes-js">
+(function(){
+  'use strict';
+
+  /* ---------- 2. Галочки «прочитано»: прочитанное не может стать непрочитанным при заходе в чат ---------- */
+  try{
+    const KEY=id=>'inklo_own_read_v95_'+String((typeof currentUser!=='undefined'&&currentUser&&currentUser.id)||'anon')+'_'+String(id);
+    const mem={},timers={};
+    function store(id){
+      if(!mem[id]){try{mem[id]=JSON.parse(localStorage.getItem(KEY(id))||'{}')||{};}catch(_){mem[id]={};}}
+      return mem[id];
+    }
+    function persist(id){
+      clearTimeout(timers[id]);
+      timers[id]=setTimeout(function(){
+        try{
+          const e=Object.entries(mem[id]||{});
+          localStorage.setItem(KEY(id),JSON.stringify(e.length>800?Object.fromEntries(e.slice(-800)):mem[id]));
+        }catch(_){}
+      },400);
+    }
+    function readNow(m){
+      return !!m.read_at||((messageReads&&messageReads[m.id])||[]).some(function(u){return String(u)!==String(currentUser.id);});
+    }
+    function syncOwnReads(chatId){
+      if(!chatId||typeof currentUser==='undefined'||!currentUser||!Array.isArray(chatMessages))return;
+      if(currentChatMeta&&currentChatMeta.isGroup)return;
+      const st=store(chatId);let dirty=false;
+      for(const m of chatMessages){
+        if(!m||m.pending||m.failed||String(m.sender_id)!==String(currentUser.id))continue;
+        const id=String(m.id);
+        if(readNow(m)){if(!st[id]){st[id]=m.read_at||'1';dirty=true;}}
+        else if(st[id]){m.read_at=st[id]==='1'?new Date().toISOString():st[id];}
+      }
+      if(dirty)persist(chatId);
+    }
+    const baseRender=renderMessages;
+    renderMessages=function(...a){try{syncOwnReads(currentChatId);}catch(_){}return baseRender.apply(this,a);};
+    const baseInd=updateMessageReadIndicator;
+    updateMessageReadIndicator=function(...a){try{syncOwnReads(currentChatId);}catch(_){}return baseInd.apply(this,a);};
+  }catch(e){console.warn('v95 read ticks fix failed',e);}
+
+  /* ---------- 3. Официальный пост: кнопки не мелькают ---------- */
+  try{
+    const baseDetail=loadPostDetail;
+    const fromAdminSection=()=>!!(isAdmin&&adminDetailReturnTo==='admin');
+    function knownOfficial(id){
+      const p=[...(allPosts||[]),...(adminFeedPosts||[])].find(function(x){return String(x.id)===String(id);});
+      return p&&typeof p.is_official==='boolean'?p.is_official:null;
+    }
+    loadPostDetail=async function(postId,...a){
+      const c=document.getElementById('detail-container');
+      if(c){
+        if(fromAdminSection())c.removeAttribute('data-inklo-official');
+        else{const k=knownOfficial(postId);c.setAttribute('data-inklo-official',k===null?'pending':(k?'1':'0'));}
+      }
+      const pr=baseDetail.call(this,postId,...a);
+      if(c&&c.getAttribute('data-inklo-official')==='pending'){
+        Promise.resolve(supabase.from('posts').select('id,is_official').eq('id',postId).maybeSingle())
+          .then(function(r){if(c.getAttribute('data-inklo-official')==='pending')c.setAttribute('data-inklo-official',r&&r.data&&r.data.is_official===true?'1':'0');})
+          .catch(function(){if(c.getAttribute('data-inklo-official')==='pending')c.setAttribute('data-inklo-official','0');});
+      }
+      return pr;
+    };
+  }catch(e){console.warn('v95 official buttons fix failed',e);}
+
+  /* ---------- 4. Вложение закрывается свайпом/кнопкой «Назад», страница не меняется ---------- */
+  try{
+    const mv=document.getElementById('media-viewer');
+    if(mv){
+      let pushed=false,swallow=0,was=mv.classList.contains('active');
+      new MutationObserver(function(){
+        const act=mv.classList.contains('active');
+        if(act===was)return;was=act;
+        if(act){
+          if(!pushed){try{history.pushState({inklo:true,inkloModal:'mediaViewer'},'');pushed=true;}catch(_){}}
+        }else if(pushed){
+          pushed=false;swallow++;
+          try{history.back();}catch(_){swallow--;}
+          setTimeout(function(){swallow=0;},1200);
+        }
+      }).observe(mv,{attributes:true,attributeFilter:['class']});
+      window.__inkloPopstateGuard=function(){
+        if(swallow>0){swallow--;return true;}
+        if(pushed&&mv.classList.contains('active')){
+          pushed=false;
+          try{closeMediaViewer();}catch(_){mv.classList.remove('active');}
+          return true;
+        }
+        return false;
+      };
+    }
+  }catch(e){console.warn('v95 media viewer back fix failed',e);}
 })();
 </script>
