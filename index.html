@@ -11,7 +11,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content" />
 <script>(function(){try{if(/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)){var m=document.querySelector('meta[name="viewport"]');m.setAttribute('content',m.getAttribute('content').replace(/,\s*interactive-widget=[^,]*/,''));}}catch(e){}})();</script>
 <meta name="theme-color" content="#6c584c">
-<meta name="inklo-build" content="v95-20261207b">
+<meta name="inklo-build" content="v95-20261207c">
 <title>Inklo</title>
 <script id="inklo-v93-platform">(function(){try{window.__inkloFieldSizingV94=!!(window.CSS&&CSS.supports&&CSS.supports("field-sizing","content"));var ua=navigator.userAgent||"";if(/Android/i.test(ua))document.documentElement.classList.add("inklo-android");}catch(e){}})();</script>
 <script id="inklo-v80-ios-insets">
@@ -2148,7 +2148,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
 /* ============== КОНЕЦ ЗАЩИТЫ ============== */
 
-function syncViewportHeight() { const app = document.getElementById('app'); if (!app) return; const vv = window.visualViewport; if (!vv) { app.style.height = ''; app.style.top = ''; return; } if (window.innerWidth >= 500) { app.style.height = ''; app.style.top = ''; return; } const vh = vv.height; const vo = vv.offsetTop || 0; app.style.height = vh + 'px'; app.style.top = vo + 'px'; }
+function syncViewportHeight() { const app = document.getElementById('app'); if (!app) return; const vv = window.visualViewport; if (!vv) { app.style.height = ''; app.style.top = ''; return; } if (window.innerWidth >= 500) { app.style.height = ''; app.style.top = ''; return; } const vh = vv.height; const vo = vv.offsetTop || 0; if (vo === 0 && vh >= window.innerHeight - 1) { app.style.height = ''; app.style.top = ''; return; } app.style.height = vh + 'px'; app.style.top = vo + 'px'; }
 window.addEventListener('resize', syncViewportHeight);
 window.addEventListener('orientationchange', syncViewportHeight);
 if (window.visualViewport) { window.visualViewport.addEventListener('resize', syncViewportHeight); window.visualViewport.addEventListener('scroll', syncViewportHeight); }
@@ -21287,6 +21287,12 @@ html.inklo-android:not(:has(#app.chat-mode)) #inklo-bottom-strip{background:#fff
 #detail-container[data-inklo-official="pending"] #detail-delete-btn{display:none!important;}
 /* v95-5. Кнопка «Наверх»: один и тот же коричневый цвет всегда (без смены после нажатия) */
 html .scroll-top-btn,html .scroll-top-btn:hover,html .scroll-top-btn:active,html .scroll-top-btn:focus{background:#6c584c!important;background-color:#6c584c!important;color:#fff!important;}
+/* v95-6. Высокие телефоны (iPhone Pro Max 932+, Android 900+): приложение на весь экран, без белых/коричневых полос сверху и снизу */
+@media (max-width:499px){
+  html,body{height:100%;min-height:100%;}
+  body{align-items:flex-start!important;}
+  #app{max-height:none!important;height:100vh;height:100dvh;}
+}
 </style>
 <script id="inklo-v95-fixes-js">
 (function(){
