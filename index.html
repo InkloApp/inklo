@@ -3930,7 +3930,8 @@ async function awardBookLikeStar(postId, authorId) { if (!currentUser || !author
 
 async function deletePost(postId) { try { const { data: post } = await supabase.from('posts').select('owner_id, title').eq('id', postId).maybeSingle(); await supabase.from('notifications').delete().eq('post_id', postId); if (post) { const title = post.title || 'Пост'; for (const t of [`Публикация «${title}» заблокирована`, `Публикация «${title}» отклонена`, `Публикация «${title}» разблокирована`, `Публикация «${title}» одобрена`, `Публикация «${title}» возвращена на доработку`, `Публикация «${title}» отправлена на доработку`]) { try { await supabase.from('support_messages').delete().eq('user_id', post.owner_id).eq('from_admin', true).ilike('content', t + '%'); } catch (e) {} try { await supabase.from('notifications').delete().eq('user_id', post.owner_id).ilike('broadcast_text', t + '%'); } catch (e) {} } } } catch (e) {} await supabase.from('posts').delete().eq('id', postId); allPosts = allPosts.filter(p => p.id != postId); if (currentPage === 'post-detail') { showPage('home'); } if (currentPage === 'home') renderFeed(filterFeedPosts(allPosts)); if (currentPage === 'profile') { window.__inkloInvalidateProfilePostsV66?.(); await loadProfilePosts(); } if (currentPage === 'admin') { if (currentAdminTab === 'moderation') await loadAdminModeration(); else await loadAdminFeed(); } }
 /* Лайки: один запрос на пост за раз + число всегда берём из БД, а не считаем +1/-1 на экране */
-const __likeBusy = new Set();
+const __likeState = new Map();
+const __likeSideChain = new Map();
 function syncLikeUI(postId, liked, count) {
   const id = String(postId);
   try { const p = allPosts.find(x => String(x.id) === id); if (p) { p.user_liked = liked; if (count != null) p.likes_count = count; } } catch (_) {}
@@ -3948,43 +3949,86 @@ async function fetchLikeCount(postId) {
   const { count, error } = await supabase.from('likes').select('id', { count: 'exact', head: true }).eq('post_id', postId);
   return error ? null : (count || 0);
 }
+function getLikedNow(postId) {
+  const id = String(postId);
+  if (String(currentDetailPostId) === id && currentPage === 'post-detail') { const b = document.getElementById('detail-like-btn'); if (b) return b.classList.contains('liked'); }
+  const i = document.querySelector('.post-item[data-id="' + id + '"] [data-action="like"] i');
+  if (i) return i.classList.contains('liked');
+  const p = allPosts.find(x => String(x.id) === id);
+  return p ? !!p.user_liked : null;
+}
+function currentLikeCount(postId) {
+  const id = String(postId);
+  let el = document.querySelector('.post-item[data-id="' + id + '"] .like-count');
+  if (String(currentDetailPostId) === id) { const d = document.getElementById('detail-like-count'); if (d) el = d; }
+  return el ? (parseInt(el.textContent || '0', 10) || 0) : null;
+}
 async function toggleLike(postId, refresh = false) {
   if (!currentUser) return null;
   const key = String(postId);
-  if (__likeBusy.has(key)) return null; // предыдущий клик по этому посту ещё обрабатывается
-  __likeBusy.add(key);
+  let st = __likeState.get(key);
+  let shown = getLikedNow(postId);
+  if (shown === null) { // пост нигде не отрисован — узнаём состояние из базы
+    if (st) return null;
+    const { data: r, error } = await supabase.from('likes').select('id').eq('post_id', postId).eq('user_id', currentUser.id).limit(1);
+    if (error) { showToast('Не удалось проверить лайк: ' + (error.message || 'ошибка'), 'error'); return null; }
+    shown = !!(r && r.length);
+  }
+  const target = !shown;
+  // 1) мгновенно меняем экран
+  const c0 = currentLikeCount(postId);
+  syncLikeUI(postId, target, c0 == null ? null : Math.max(0, c0 + (target ? 1 : -1)));
+  // 2) если запрос по этому посту уже идёт — просто запоминаем, куда нужно прийти в итоге
+  if (st) { st.desired = target; return null; }
+  st = { desired: target }; __likeState.set(key, st);
+  const initial = shown; let current = shown; let added = false;
   try {
-    const { data: exRows, error: lookupError } = await supabase.from('likes').select('id').eq('post_id', postId).eq('user_id', currentUser.id).limit(1);
-    if (lookupError) { showToast('Не удалось проверить лайк: ' + (lookupError.message || 'ошибка'), 'error'); return null; }
-    let now, justAdded = false;
-    if (exRows && exRows.length) {
-      // удаляем все лайки этого пользователя на пост (на случай дублей)
-      const { error } = await supabase.from('likes').delete().eq('post_id', postId).eq('user_id', currentUser.id);
-      if (error) { showToast('Не удалось убрать лайк: ' + (error.message || 'ошибка'), 'error'); return null; }
-      now = false;
-    } else {
-      const { error } = await supabase.from('likes').insert({ post_id: postId, user_id: currentUser.id });
-      if (error && error.code !== '23505') { showToast('Не удалось поставить лайк: ' + (error.message || 'ошибка'), 'error'); return null; }
-      now = true; justAdded = !error;
-    }
-    const count = await fetchLikeCount(postId);
-    syncLikeUI(postId, now, count);
-    try {
-      if (now && justAdded) {
-        const p = allPosts.find(x => String(x.id) === key);
-        if (p) {
-          await createNotification({ userId: p.owner_id, type: 'like', postId });
-          if (p.is_book) await awardBookLikeStar(postId, p.owner_id);
+    for (;;) {
+      while (current !== st.desired) {
+        const want = st.desired;
+        if (want) {
+          const { error } = await supabase.from('likes').insert({ post_id: postId, user_id: currentUser.id });
+          if (error && error.code !== '23505') throw error;
+          if (!error) added = true;
+        } else {
+          const { error } = await supabase.from('likes').delete().eq('post_id', postId).eq('user_id', currentUser.id);
+          if (error) throw error;
         }
+        current = want;
+      }
+      const count = await fetchLikeCount(postId);
+      if (current !== st.desired) continue; // пока считали — кликнули ещё раз
+      syncLikeUI(postId, current, count);
+      break;
+    }
+  } catch (e) {
+    showToast('Не удалось изменить лайк: ' + (e.message || 'ошибка'), 'error');
+    try {
+      const { data: r } = await supabase.from('likes').select('id').eq('post_id', postId).eq('user_id', currentUser.id).limit(1);
+      syncLikeUI(postId, !!(r && r.length), await fetchLikeCount(postId));
+    } catch (_) {}
+    __likeState.delete(key);
+    return null;
+  }
+  __likeState.delete(key);
+  // 3) уведомления и награды — в фоне, по очереди для каждого поста
+  const net = (!initial && current && added) ? 'add' : (initial && !current ? 'remove' : null);
+  if (net) {
+    const run = async () => {
+      if (net === 'add') {
+        const p = allPosts.find(x => String(x.id) === key);
+        if (p) { await createNotification({ userId: p.owner_id, type: 'like', postId }); if (p.is_book) await awardBookLikeStar(postId, p.owner_id); }
         await recordTaskProgress('like_posts', 1); trackActivity('likes', 1);
-      } else if (!now) {
+      } else {
         await retractActionNotification({ type: 'like', postId });
       }
-    } catch (e) { console.warn('like side effects failed', e); }
-    return { liked: now, count };
-  } finally {
-    __likeBusy.delete(key);
+    };
+    const prev = __likeSideChain.get(key) || Promise.resolve();
+    const next = prev.then(run).catch(e => console.warn('like side effects failed', e));
+    __likeSideChain.set(key, next);
+    next.then(() => { if (__likeSideChain.get(key) === next) __likeSideChain.delete(key); });
   }
+  return { liked: current };
 }
 
 async function toggleFavorite(postId, refresh = false) { if (!currentUser) return; const { data: ex } = await supabase.from('favorites').select('id').eq('post_id', postId).eq('user_id', currentUser.id).maybeSingle(); if (ex) await supabase.from('favorites').delete().eq('id', ex.id); else await supabase.from('favorites').insert({ post_id: postId, user_id: currentUser.id }); await loadFeed(); if (currentPage === 'profile') { window.__inkloInvalidateProfilePostsV66?.(); await loadProfilePosts(); } if (refresh && currentDetailPostId == postId) await loadPostDetail(postId); }
